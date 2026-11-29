@@ -129,6 +129,10 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
     m_mirror = new QCheckBox(tr("&Mirror (face left)"), this);
     m_mirror->setToolTip(tr("Effects that travel (fireball, laser beam, stab ...) point right. Tick to flip them."));
     form->addRow(QString(), m_mirror);
+    m_outline = new QCheckBox(tr("Dark &outline"), this);
+    m_outline->setToolTip(tr("Draws a dark line around solid shapes so light effects (slash, snow, lightning) read on a light "
+                             "background. Single sparks and the glow are left alone. Adds one colour."));
+    form->addRow(QString(), m_outline);
     m_angle = new QComboBox(this);
     m_angle->setAccessibleName(tr("Turn"));
     m_angle->addItem(tr("As drawn"), 0);
@@ -181,6 +185,7 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
     connect(m_palette, &QComboBox::currentIndexChanged, this, later);
     connect(m_glow, &QComboBox::currentIndexChanged, this, later);
     connect(m_mirror, &QCheckBox::toggled, this, later);
+    connect(m_outline, &QCheckBox::toggled, this, later);
     connect(m_angle, &QComboBox::currentIndexChanged, this, later);
     if (first) m_tree->setCurrentItem(first);
 }
@@ -214,6 +219,7 @@ void PixelFxDialog::rebuild() {
     o.palette = m_palette->currentData().toString().toStdString();
     o.glow = static_cast<fx::Glow>(m_glow->currentData().toInt());
     o.mirror = m_mirror->isChecked();
+    o.outline = m_outline->isChecked();
     o.angle = m_angle->currentData().toInt();
     auto clip = fx::render(o);
     if (!clip) {

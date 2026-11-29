@@ -617,6 +617,7 @@ TEST_CASE("Lua renders the code-made effects", "[script][pixelfx]") {
         local down = ace.pixel_fx('fireball', {size = 96, frames = 8, fps = 10, palette = 'ice', glow = 'none', mirror = true, seed = 3, angle = 90})
         for y = 0, 95, 5 do for x = 0, 95, 5 do assert(down.frames[4]:get(95 - y, x) == big.frames[4]:get(x, y)) end end
         assert(not pcall(ace.pixel_fx, 'flame', {angle = 30}))
+        assert(#ace.pixel_fx('slash', {outline = true}).frames == 10)
     )");
     INFO(errorOf(r));
     REQUIRE(r);

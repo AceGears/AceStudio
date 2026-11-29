@@ -657,6 +657,7 @@ std::vector<Tool> aceStudioTools(const ToolEnv& envIn) {
                       {"palette", str("A palette name from pixel_fx_list (default: the effect's own colours)")},
                       {"glow", oneOf("Glow layer: dither keeps binary alpha (default), soft is semi-transparent, none", {"dither", "soft", "none"})},
                       {"mirror", boolean("Flip left to right (effects that travel point right by default)")},
+                      {"outline", boolean("A dark line around solid shapes, so light effects read on a light background (adds one colour)")},
                       {"angle", integer("Turn clockwise by 0, 90, 180 or 270 degrees, after mirroring (90 points a travelling effect down, 270 up)", 0, 270)},
                       {"overwrite", kOverwrite}},
                      {"effect", "out"}),
@@ -673,6 +674,7 @@ std::vector<Tool> aceStudioTools(const ToolEnv& envIn) {
                      b.opt("glow", "--glow");
                      b.flag("mirror", "--mirror");
                      b.opt("angle", "--angle");
+                     b.flag("outline", "--outline");
                      b.overwrite();
                      return fromCli(runCliConfirm(*envPtr, b.args, call));
                  }});

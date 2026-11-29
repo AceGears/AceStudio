@@ -48,6 +48,8 @@ const std::vector<std::string>& paletteNames();
 std::vector<Rgba8> paletteRamp(std::string_view name);
 
 enum class Glow { None, Dither, Soft };
+// The one colour of Options::outline (the only colour outside the ramps and white).
+inline constexpr Rgba8 kOutlineColour{0x1a, 0x14, 0x23, 0xff};
 const char* toString(Glow g) noexcept;
 bool glowFromString(std::string_view s, Glow& out) noexcept;
 
@@ -60,6 +62,9 @@ struct Options {
     std::string palette;      // a ramp name; empty = the effect's own colours
     Glow glow = Glow::Dither;
     bool mirror = false;      // flipped left to right (effects that travel point right by default)
+    bool outline = false;     // a dark line around shapes (pieces of four or more pixels joined by
+                              // their sides), so light effects read on a light background; lone
+                              // sparks, pixels fading in the dither pattern and the glow are left alone
     int angle = 0;            // turned clockwise by 0, 90, 180 or 270 degrees (after mirroring); a
                               // quarter turn moves pixels without changing them
 };

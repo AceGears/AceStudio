@@ -312,6 +312,9 @@ nature, combat, pickups, emotes, sci-fi) and it plays in the preview.
   pixels for engines that blend; *None* leaves it out.
 - **Mirror (face left)**: effects that travel (fireball, magic missile, laser beam, stab,
   muzzle flash ...) point right; tick this to flip them.
+- **Dark outline**: a one-pixel dark line around shapes, so light effects (slash, snow,
+  lightning) read on a light background. Lone sparks, pixels that are fading out and the glow
+  are left alone. It adds one colour to the effect.
 - **Turn**: a quarter turn right (an effect that points right then points down), a half turn,
   or a quarter turn left (it points up), applied after mirroring. Quarter turns move pixels without changing
   them. Effects with gravity (rain, sparks that fall) turn with everything else.
@@ -327,7 +330,7 @@ before replacing files. The sheet is one row of frames; when that would be wider
 rectangle with the `columns` and `rows` used. Scripts can render effects too: `ace.pixel_fx("explosion")` (see the Lua API).
 From the command line: `acestudio-cli fx list` and
 `acestudio-cli fx render explosion --out effects --palette ice`
-(`--mirror` and `--angle 90|180|270` turn it).
+(`--mirror` and `--angle 90|180|270` turn it; `--outline` adds the dark line).
 
 ## 8. Assets
 

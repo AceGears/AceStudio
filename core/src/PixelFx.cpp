@@ -188,7 +188,43 @@ public:
         });
     }
 
-    Image finish(Glow mode) {
+    Image finish(Glow mode, bool outline = false) {
+        if (outline) {
+            // Around shapes only: pieces of four or more pixels joined by
+            // their sides. A lone spark keeps its look, pixels that are
+            // fading out in the dither pattern are not boxed in, and the glow
+            // (added after) stays outside the line.
+            const std::size_t count = static_cast<std::size_t>(m_n) * m_n;
+            std::vector<std::uint8_t> big(count, 0), seen(count, 0);
+            std::vector<int> stack, piece;
+            for (int start = 0; start < static_cast<int>(count); ++start) {
+                if (seen[static_cast<std::size_t>(start)] || !m_img.pixel(start % m_n, start / m_n).a) continue;
+                piece.clear();
+                stack.assign(1, start);
+                seen[static_cast<std::size_t>(start)] = 1;
+                while (!stack.empty()) {
+                    const int at = stack.back();
+                    stack.pop_back();
+                    piece.push_back(at);
+                    const int X = at % m_n, Y = at / m_n;
+                    const int next[4][2] = {{X - 1, Y}, {X + 1, Y}, {X, Y - 1}, {X, Y + 1}};
+                    for (const auto& q : next) {
+                        if (q[0] < 0 || q[1] < 0 || q[0] >= m_n || q[1] >= m_n) continue;
+                        const std::size_t k = static_cast<std::size_t>(q[1] * m_n + q[0]);
+                        if (seen[k] || !m_img.pixel(q[0], q[1]).a) continue;
+                        seen[k] = 1;
+                        stack.push_back(static_cast<int>(k));
+                    }
+                }
+                if (piece.size() >= 4)
+                    for (int at : piece) big[static_cast<std::size_t>(at)] = 1;
+            }
+            auto shape = [&](int X, int Y) { return X >= 0 && Y >= 0 && X < m_n && Y < m_n && big[static_cast<std::size_t>(Y * m_n + X)] != 0; };
+            for (int Y = 0; Y < m_n; ++Y)
+                for (int X = 0; X < m_n; ++X)
+                    if (!m_img.pixel(X, Y).a && (shape(X - 1, Y) || shape(X + 1, Y) || shape(X, Y - 1) || shape(X, Y + 1)))
+                        m_img.setPixel(X, Y, kOutlineColour);
+        }
         if (mode == Glow::None) return m_img;
         for (int Y = 0; Y < m_n; ++Y)
             for (int X = 0; X < m_n; ++X) {
@@ -1872,7 +1908,7 @@ Result<Clip> render(const Options& opt) {
         Painter p(o.size);
         o.frame = f;
         entry->fn(p, static_cast<double>(f) / o.frames, o);
-        Image frame = p.finish(opt.glow);
+        Image frame = p.finish(opt.glow, opt.outline);
         if (opt.mirror) {   // face the other way
             Image flipped(frame.width(), frame.height());
             for (int y = 0; y < frame.height(); ++y)
@@ -1931,7 +1967,7 @@ Result<Files> writeFiles(const Clip& c, const Options& used, const std::filesyst
     if (auto st = writeFileAtomic(out.gif, bytes.value()); !st) return st.error();
     const json doc = {{"effect", c.info.id}, {"image", out.png.filename().string()}, {"frameWidth", n}, {"frameHeight", n}, {"fps", c.info.fps},
                       {"loops", c.info.loops},   {"palette", c.info.palette},          {"glow", toString(used.glow)}, {"seed", used.seed},
-                      {"mirror", used.mirror},   {"angle", used.angle},                {"columns", columns},          {"rows", rows},
+                      {"mirror", used.mirror},   {"angle", used.angle}, {"outline", used.outline},                {"columns", columns},          {"rows", rows},
                       {"frames", frames}};
     const std::string text = doc.dump(2);
     if (auto st = writeFileAtomic(out.json, std::vector<std::uint8_t>(text.begin(), text.end())); !st) return st.error();

@@ -10,6 +10,7 @@
 #include <fstream>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace acestudio;
@@ -204,6 +205,42 @@ TEST_CASE("Mirror flips every frame left to right", "[pixelfx]") {
         for (int x = 0; x < f0.width(); ++x)
             if (f0.pixel(x, y).r == 255 && f0.pixel(x, y).g == 255 && f0.pixel(x, y).b == 255) (x >= f0.width() / 2 ? right : left)++;
     CHECK(right > left);
+}
+
+TEST_CASE("The outline adds one dark colour around shapes and changes nothing else", "[pixelfx]") {
+    for (const char* id : {"explosion", "slash", "coin-spin", "heart-pop", "lightning-strike"}) {
+        INFO(id);
+        Options o;
+        o.id = id;
+        const Clip plain = render(o).value();
+        o.outline = true;
+        const Clip lined = render(o).value();
+        long lines = 0;
+        for (std::size_t f = 0; f < plain.frames.size(); ++f) {
+            const Image& a = plain.frames[f];
+            const Image& b = lined.frames[f];
+            for (int y = 0; y < a.height(); ++y)
+                for (int x = 0; x < a.width(); ++x) {
+                    const Rgba8 pa = a.pixel(x, y), pb = b.pixel(x, y);
+                    REQUIRE((pb.a == 0 || pb.a == 255));
+                    if (pb == kOutlineColour) {
+                        ++lines;
+                        // A line pixel touches the shape on a side.
+                        bool touches = false;
+                        for (auto [dx, dy] : {std::pair{1, 0}, std::pair{-1, 0}, std::pair{0, 1}, std::pair{0, -1}}) {
+                            const int nx = x + dx, ny = y + dy;
+                            if (nx < 0 || ny < 0 || nx >= b.width() || ny >= b.height()) continue;
+                            const Rgba8 n = b.pixel(nx, ny);
+                            touches = touches || (n.a && !(n == kOutlineColour));
+                        }
+                        REQUIRE(touches);
+                    } else if (pa.a && !(pa == pb)) {
+                        FAIL("a drawn pixel changed at " << x << "," << y);   // only glow may give way to the line
+                    }
+                }
+        }
+        CHECK(lines > 60);
+    }
 }
 
 TEST_CASE("Quarter turns move every pixel and change none", "[pixelfx]") {

@@ -55,6 +55,7 @@ private:
     QComboBox* m_palette = nullptr;
     QComboBox* m_glow = nullptr;
     QCheckBox* m_mirror = nullptr;
+    QCheckBox* m_outline = nullptr;
     QComboBox* m_angle = nullptr;
     QPushButton* m_openButton = nullptr;
     QPushButton* m_exportButton = nullptr;
