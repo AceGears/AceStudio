@@ -73,7 +73,7 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
 
 ### Added
 - **Effect Generator: pixel effects made by code** (Animation › Effect Generator;
-  `acestudio-cli fx list|render`; MCP `pixel_fx_list`, `pixel_fx`). 104 effects in 11 categories
+  `acestudio-cli fx list|render`; MCP `pixel_fx_list`, `pixel_fx`). 154 effects in 11 categories
   (explosions, fire, magic, ice, lightning, water, weather and nature, combat, pickups, emotes, sci-fi), with no AI
   model and no source image. Each frame moves particles, snaps them to whole pixels, colours them
   from a six-colour ramp and fades them by dropping pixels in an ordered pattern, so alpha stays

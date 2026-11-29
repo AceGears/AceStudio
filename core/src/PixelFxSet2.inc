@@ -289,19 +289,20 @@ void frostBreath(Painter& p, double t, const Ctx& o) {
         double x, y, r, a;
     };
     std::vector<Puff> puffs;
-    for (int i = 0; i < 16; ++i) {   // each puff is blown out, swells and thins on its own
-        const double u = (t - i * 0.03) / 0.55;
+    for (int i = 0; i < 30; ++i) {   // breathed out for a while; each puff widens the cone and thins
+        const double u = (t - i * 0.016) / 0.5;
         if (u <= 0 || u >= 1) continue;
-        puffs.push_back({-0.85 + 1.75 * (1 - (1 - u) * (1 - u)), (o.n(i, 1) - 0.5) * 1.0 * u, 0.05 + 0.2 * u, 1 - smooth(0.45, 1, u)});
+        const double reach = 1.7 * (1 - (1 - u) * (1 - u));
+        puffs.push_back({-0.88 + reach, (o.n(i, 1) - 0.5) * 0.75 * reach, 0.035 + 0.11 * u, 1 - smooth(0.3, 1, u)});
     }
     for (const Puff& q : puffs) p.disc(q.x, q.y, q.r, o.A[3], q.a);
     for (const Puff& q : puffs) p.disc(q.x - q.r * 0.12, q.y + q.r * 0.14, q.r * 0.7, o.A[4], q.a);
     for (const Puff& q : puffs) p.disc(q.x - q.r * 0.22, q.y + q.r * 0.26, q.r * 0.4, o.A[5], q.a);
-    const int n = o.count(16);
+    const int n = o.count(18);
     for (int i = 0; i < n; ++i) {
-        const double u = (t - o.n(i, 2) * 0.35) / 0.55;
+        const double u = (t - o.n(i, 2) * 0.4) / 0.5;
         if (u <= 0 || u >= 1) continue;
-        const double x = -0.85 + 1.8 * (1 - (1 - u) * (1 - u)), y = (o.n(i, 3) - 0.5) * 1.3 * u;
+        const double reach = 1.8 * (1 - (1 - u) * (1 - u)), x = -0.88 + reach, y = (o.n(i, 3) - 0.5) * 0.9 * reach;
         if (((o.frame + i) & 1) != 0) p.plus(x, y, kWhite, o.A[5], 1 - smooth(0.6, 1, u));
         else p.dot(x, y, kWhite, 1 - smooth(0.6, 1, u));
     }
@@ -381,32 +382,22 @@ void puddleDrops(Painter& p, double t, const Ctx& o) {
 
 // ---- Weather and nature ----------------------------------------------------------
 
-void fogDrift(Painter& p, double t, const Ctx& o) {
-    for (int i = 0; i < 7; ++i) {
-        const double x = fract(o.n(i, 1) + t * (i % 2 ? 1 : 2)) * 3.4 - 1.7, y = (i - 3) * 0.27 + 0.05 * std::sin(kTau * (t + o.n(i, 2)));
-        const double rx = 0.55 + 0.25 * o.n(i, 3), ry = 0.13 + 0.07 * o.n(i, 4);
-        // Thick in the middle of a bank, thinning to nothing at its edge.
-        p.each(x - rx, y - ry, x + rx, y + ry, [&](int X, int Y, double u, double v) {
-            const double dx = (u - x) / rx, dy = (v - y) / ry, d = dx * dx + dy * dy;
-            if (d < 1) p.put(X, Y, d < 0.25 ? o.A[4] : o.A[2], 0.62 * (1 - d));
-        });
-    }
-}
-
 void aurora(Painter& p, double t, const Ctx& o) {
-    for (int X = 0; X < p.size(); ++X) {
-        const double u = p.ux(X);
-        for (int band = 0; band < 2; ++band) {
-            const double top = 0.75 - band * 0.6 + 0.16 * std::sin(kTau * (u * 0.7 + t + band * 0.3)) + 0.07 * std::sin(kTau * (u * 1.9 - t));
-            const double len = 0.75 + 0.25 * std::sin(kTau * (u * 1.1 - t + band * 0.5)), ray = 0.55 + 0.45 * std::sin(kTau * (u * 5 + t * 2 + band));
-            for (int Y = p.py(top); Y <= p.py(top - len); ++Y) {
-                const double k = (top - p.uy(Y)) / len;   // 0 at the bright upper edge
-                const Rgba8 c = k < 0.12 ? o.A[5] : k < 0.4 ? o.A[4] : k < 0.7 ? o.A[3] : o.B[2];
-                p.put(X, Y, c, (1 - k) * (0.35 + 0.5 * ray));
+    // Two curtains of vertical rays: a bright lower hem, fading upwards, the
+    // whole sheet rippling sideways.
+    for (int band = 1; band >= 0; --band)
+        for (int X = 0; X < p.size(); ++X) {
+            const double u = p.ux(X);
+            const double hem = -0.15 + band * 0.45 + 0.14 * std::sin(kTau * (u * 0.6 + t + band * 0.3)) + 0.06 * std::sin(kTau * (u * 1.7 - t));
+            const double height = 0.75 + 0.2 * std::sin(kTau * (u * 0.9 - t + band * 0.5));
+            const double ray = std::pow(0.5 + 0.5 * std::sin(kTau * (u * 4.5 + std::sin(kTau * (t + u * 0.5)) * 0.25 + band)), 2.0);
+            for (int Y = p.py(hem + height); Y <= p.py(hem); ++Y) {
+                const double k = (p.uy(Y) - hem) / height;   // 0 at the hem
+                const Rgba8 c = k < 0.06 ? kWhite : k < 0.2 ? o.A[5] : k < 0.5 ? o.A[4] : k < 0.78 ? o.A[3] : o.B[2];
+                p.put(X, Y, c, (1 - k * 0.9) * (0.12 + 0.88 * ray) * (band ? 0.6 : 1.0));
             }
         }
-    }
-    for (int i = 0; i < o.count(10); ++i) p.dot(o.n(i, 1) * 2 - 1, o.n(i, 2) * 0.9 + 0.1, kWhite, 0.4 + 0.6 * std::sin(kPi * fract(t + o.n(i, 3))));
+    for (int i = 0; i < o.count(10); ++i) p.dot(o.n(i, 1) * 2 - 1, o.n(i, 2) * 0.7 + 0.3, kWhite, 0.4 + 0.6 * std::sin(kPi * fract(t + o.n(i, 3))));
 }
 
 void shootingStar(Painter& p, double t, const Ctx& o) {
