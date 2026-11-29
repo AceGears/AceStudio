@@ -7,12 +7,12 @@ not been run.
 
 ## Effect Generator on the test PC (29 November 2026)
 
-- Nightly `20136a1` could not be installed on the test PC: the installer was removed from
-  Downloads right after it was downloaded (twice), and a new download to the same name was refused
-  with "access is denied". This looks like the PC's security software acting on a new, unsigned
-  file; it was not bypassed. Nightlies `17a4e77` and `0e2a334` installed normally the same way.
-  Until a newer nightly installs, the dialog's search box, Export and larger preview are
-  CI-built but have not been run on the PC.
+- Unsigned nightly installers are sometimes blocked on the test PC: `20136a1` was removed from
+  Downloads right after it was downloaded (twice), and running `8e01080` was refused with "access
+  is denied". This looks like the PC's security software acting on a new, unsigned file; it was
+  not bypassed. `17a4e77`, `0e2a334` and `b5f9e9b` installed normally the same way.
+- Not tried on the PC: the Export "replace?" question, and a sheet that wraps (only through the
+  command line there, not through the dialog).
 
 ## Needs hardware or machines not yet available (Phase 9 test matrix)
 - **Clean Windows install:** the package ships the Visual C++ runtime DLLs next to the

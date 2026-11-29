@@ -87,8 +87,10 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
   `ace.pixel_fx(id, options)`. Looping effects close seamlessly; one-shots end empty. Checked on the test PC with nightlies
   `17a4e77` and `0e2a334`: the dialog lists the effects, the preview plays, Mirror flips it, Open as
   Animation makes a 12-frame tagged document, and the colour list (with swatches), the glow list,
-  New Variation and a typed size all change the preview. The search box, Export…, Turn and the wrapped sheet are
-  CI-verified only: they are not in a build installed on the test PC yet (see `KNOWN_ISSUES.md`).
+  New Variation and a typed size all change the preview. Checked again with nightly `b5f9e9b`:
+  the search box narrows the list ("fireball" leaves Fireball and Explosion), Turn › Quarter turn left points the fireball up, and
+  Export… saved `fireball.png`, `.gif` and `.json` (angle 270) into the chosen folder; from the command line
+  there, `--angle 270` works, `--angle 45` is refused, and a 40-frame, 128 px effect saves as a 4096 x 256 sheet.
 - **Editable rigs saved with the project** (Rig panel; Animation › Auto-Rig Current Layer;
   `acestudio-cli rig show|auto|pose`). A rig is a tree of bones, the layers each bone moves, and
   two-bone IK chains, with joint limits and locks; every edit is one undo step. Auto-rig cuts a
