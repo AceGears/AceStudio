@@ -590,7 +590,7 @@ TEST_CASE("Lua makes a motion in every direction from drawn views", "[script][mo
 TEST_CASE("Lua renders the code-made effects", "[script][pixelfx]") {
     auto r = run(R"(
         local list = ace.pixel_fx_list()
-        assert(#list >= 154, #list)
+        assert(#list >= 200, #list)
         local byId = {}
         for _, e in ipairs(list) do byId[e.id] = e end
         assert(byId.explosion and byId.explosion.category == 'Explosions' and not byId.explosion.loops)

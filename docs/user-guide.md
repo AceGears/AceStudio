@@ -300,7 +300,7 @@ checked for parts that vanish, jumps between frames and a loop that does not clo
 ### Effect Generator (no AI)
 
 **Animation › Effect Generator…** makes pixel effects from code: no AI model and no sprite to
-start from. Pick one of 154 effects (explosions, fire, magic, ice, lightning, water, weather and
+start from. Pick one of 200 effects (explosions, fire, magic, ice, lightning, water, weather and
 nature, combat, pickups, emotes, sci-fi) and it plays in the preview.
 
 - **Size** (16 to 256 px, square): a bigger canvas has more detail and more particles, not

@@ -5,6 +5,15 @@ tested; what remains below needs hardware we have not had, is a limit of a third
 component or file format, or is a deliberate design choice. Nothing is listed as done that has
 not been run.
 
+## Effect Generator on the test PC (29 November 2026)
+
+- Nightly `20136a1` could not be installed on the test PC: the installer was removed from
+  Downloads right after it was downloaded (twice), and a new download to the same name was refused
+  with "access is denied". This looks like the PC's security software acting on a new, unsigned
+  file; it was not bypassed. Nightlies `17a4e77` and `0e2a334` installed normally the same way.
+  Until a newer nightly installs, the dialog's search box, Export and larger preview are
+  CI-built but have not been run on the PC.
+
 ## Needs hardware or machines not yet available (Phase 9 test matrix)
 - **Clean Windows install:** the package ships the Visual C++ runtime DLLs next to the
   executables, and CI fails if any shipped binary imports a runtime DLL that is not packaged.

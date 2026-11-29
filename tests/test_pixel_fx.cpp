@@ -45,7 +45,7 @@ Clip make(const std::string& id, Glow glow = Glow::Dither, const std::string& pa
 
 TEST_CASE("The effect catalogue is consistent", "[pixelfx]") {
     const auto& list = catalog();
-    REQUIRE(list.size() >= 154);
+    REQUIRE(list.size() >= 200);
     std::set<std::string> ids, categories;
     for (const Info& i : list) {
         INFO(i.id);
