@@ -118,7 +118,7 @@ void matchStrike(Painter& p, double t, const Ctx& o) {
         return;
     }
     const double flare = t < 0.3 ? 1 + 1.4 * std::sin(kPi * (t - 0.12) / 0.18) : 1.0, h = 0.42 * flare * (1 - 0.25 * smooth(0.6, 1, t));
-    p.glow(hx, hy + 0.15, 0.8 * flare, o.A[1], a * flare);
+    p.glow(hx, hy + 0.15, 0.45 + 0.2 * (flare - 1), o.A[1], a * std::min(flare, 1.5));   // the flare-up lights more, not the whole canvas
     p.each(hx - 0.35, hy, hx + 0.35, hy + h + 0.1, [&](int X, int Y, double u, double v) {
         const double k = (v - hy) / h;
         if (k < 0 || k > 1) return;
