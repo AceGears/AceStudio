@@ -26,7 +26,7 @@ namespace fx = ::acestudio::pixelfx;
 
 PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_open(std::move(open)) {
     setWindowTitle(tr("Effect Generator"));
-    resize(860, 600);
+    resize(980, 760);
     auto* root = new QVBoxLayout(this);
     auto* intro = new QLabel(tr("Pixel effects made by code, not by an AI model: particles are moved, snapped to whole pixels, coloured "
                                 "from a six-colour ramp and faded by dropping pixels. The same seed always gives the same animation."),
@@ -60,7 +60,9 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
     auto* right = new QVBoxLayout;
     row->addLayout(right, 1);
     m_preview = new QLabel(this);
-    m_preview->setMinimumSize(320, 320);
+    // Room for a 128 px effect at 3x and a 256 px one at 1x (on the test PC a
+    // 128 px effect showed at 1x in the smaller preview).
+    m_preview->setMinimumSize(400, 400);
     m_preview->setAlignment(Qt::AlignCenter);
     m_preview->setProperty("card", true);
     m_preview->setAccessibleName(tr("Effect preview"));
@@ -212,8 +214,10 @@ void PixelFxDialog::showFrame() {
     const Image& f = m_clip.frames[static_cast<std::size_t>(m_frame)];
     // Whole-number zoom on a dark backdrop, where effects are judged.
     const int room = std::max(1, std::min(m_preview->width(), m_preview->height()) - 8);
-    const int scale = std::max(1, room / std::max(1, f.width()));
-    const QImage q = toQImage(f).scaled(f.width() * scale, f.height() * scale, Qt::KeepAspectRatio, Qt::FastTransformation);
+    const int scale = room / std::max(1, f.width());
+    // Whole pixels when it fits; an effect larger than the preview is shrunk to fit.
+    const QImage q = scale >= 1 ? toQImage(f).scaled(f.width() * scale, f.height() * scale, Qt::KeepAspectRatio, Qt::FastTransformation)
+                                : toQImage(f).scaled(room, room, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     QPixmap pm(q.size());
     pm.fill(QColor(22, 20, 34));
     QPainter painter(&pm);

@@ -36,6 +36,7 @@ Correctness → security/data integrity → stability → animation/art quality 
 - Activate the minimum set of specialists. Serialize dependent work.
 - Veto reviewers: animation-director, pixel-art-director, cybersecurity-engineer, qa-engineer.
 - **Push to `main` without asking** (the user's standing instruction of 2026-11-29): commit finished, tested work and push it, so CI builds the nightly. Use an `agents/*` branch only for work that should be CI-built before it merges.
+- **Install nightlies on the test PC without asking** (standing instruction of 2026-11-29): download `AceStudio-0.10.0-setup-x64.exe` from this repo's `nightly-<sha>` release, check its SHA-256 against the release's digest, close AceStudio first (never discard the user's unsaved work), then install. Any other download still needs the user's yes.
 - Ask the user before publishing a release, paid cloud use, deleting user data, removing features, or making incompatible format changes.
 
 ## Animation and AI standards

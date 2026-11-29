@@ -79,9 +79,10 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
   from a six-colour ramp and fades them by dropping pixels in an ordered pattern, so alpha stays
   0 or 255 and no colour is invented. Choose the size (16-256 px), length, speed, one of 15 colour
   ramps, the glow (dithered, soft or none), mirroring (effects that travel point right) and a seed; the same seed gives the same animation.
-  Looping effects close seamlessly; one-shots end empty. Checked on the test PC with nightly
-  `17a4e77`: the dialog lists the effects, the preview plays, Mirror flips it and Open as
-  Animation makes a 12-frame tagged document.
+  Looping effects close seamlessly; one-shots end empty. Checked on the test PC with nightlies
+  `17a4e77` and `0e2a334`: the dialog lists the effects, the preview plays, Mirror flips it, Open as
+  Animation makes a 12-frame tagged document, and the colour list (with swatches), the glow list,
+  New Variation and a typed size all change the preview.
 - **Editable rigs saved with the project** (Rig panel; Animation › Auto-Rig Current Layer;
   `acestudio-cli rig show|auto|pose`). A rig is a tree of bones, the layers each bone moves, and
   two-bone IK chains, with joint limits and locks; every edit is one undo step. Auto-rig cuts a
