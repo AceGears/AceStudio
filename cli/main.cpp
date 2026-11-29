@@ -83,7 +83,7 @@ const char* kUsageText =
     "                                  (palette and binary alpha kept). Strip PNG + GIF + JSON; frames the\n"
     "                                  area check doubts are listed\n"
     "  fx list                         Effects made by code (explosions, magic, weather ...), by category\n"
-    "  fx render <id|all> --out <folder> [--size 16-256] [--frames 4-120] [--fps 4-60] [--seed N]\n"
+    "  fx render <id|id+id|all> --out <folder> [--size 16-256] [--frames 4-120] [--fps 4-60] [--seed N]\n"
     "          [--palette gold|fire|ice|magic|...] [--glow dither|soft|none] [--mirror]\n"
     "          [--angle 0|90|180|270] [--outline]\n"
     "                                  Generates the effect: strip PNG + GIF + frame data JSON\n"

@@ -243,6 +243,65 @@ TEST_CASE("The outline adds one dark colour around shapes and changes nothing el
     }
 }
 
+TEST_CASE("Effects layer on one canvas: a+b draws b over a", "[pixelfx]") {
+    Options o;
+    o.id = "explosion+shockwave";
+    o.glow = Glow::None;
+    const Clip both = render(o).value();
+    o.id = "explosion";
+    const Clip back = render(o).value();
+    o.id = "shockwave";
+    o.frames = back.info.frames;   // the first effect gives the size, length and speed
+    o.fps = back.info.fps;
+    o.size = back.info.size;
+    o.seed = 1 + 7919;             // the second layer's particle pattern
+    const Clip front = render(o).value();
+    CHECK(both.info.id == "explosion+shockwave");
+    CHECK(both.info.name == "Explosion + Shockwave");
+    CHECK(both.info.frames == back.info.frames);
+    CHECK(both.info.size == back.info.size);
+    CHECK(!both.info.loops);
+    REQUIRE(both.frames.size() == back.frames.size());
+    for (std::size_t f = 0; f < both.frames.size(); ++f) {
+        bool ok = true;
+        for (int y = 0; y < both.info.size && ok; ++y)
+            for (int x = 0; x < both.info.size && ok; ++x) {
+                const Rgba8 top = front.frames[f].pixel(x, y);
+                ok = both.frames[f].pixel(x, y) == (top.a ? top : back.frames[f].pixel(x, y));
+            }
+        CHECK(ok);
+    }
+    // Two loops still loop; a loop with a one-shot does not.
+    o = Options{};
+    o.id = "flame+embers";
+    CHECK(render(o).value().info.loops);
+    o.id = "flame+explosion";
+    CHECK(!render(o).value().info.loops);
+    // Dithered glow of the upper layer never covers what the lower layer drew.
+    o.id = "coin-spin+magic-burst";
+    const Clip lit = render(o).value();
+    o.id = "coin-spin";
+    const Clip coin = render(o).value();
+    o.glow = Glow::None;
+    o.id = "coin-spin+magic-burst";
+    const Clip unlit = render(o).value();
+    for (std::size_t f = 0; f < lit.frames.size(); ++f)
+        for (int y = 0; y < lit.info.size; ++y)
+            for (int x = 0; x < lit.info.size; ++x) {
+                const Rgba8 c = coin.frames[f].pixel(x, y), u = unlit.frames[f].pixel(x, y);
+                if (c.a && u == c) REQUIRE(lit.frames[f].pixel(x, y) == c);
+            }
+    // Still pixel art, and the errors are clear.
+    for (const Image& f : lit.frames)
+        for (const Rgba8& px : f.pixels()) REQUIRE((px.a == 0 || px.a == 255));
+    o.id = "flame+nothing";
+    CHECK(!render(o));
+    o.id = "flame+";
+    CHECK(!render(o));
+    o.id = "flame+embers+smolder+candle+torch";
+    CHECK(!render(o));
+}
+
 TEST_CASE("Quarter turns move every pixel and change none", "[pixelfx]") {
     Options o;
     o.id = "fireball";

@@ -53,8 +53,13 @@ inline constexpr Rgba8 kOutlineColour{0x1a, 0x14, 0x23, 0xff};
 const char* toString(Glow g) noexcept;
 bool glowFromString(std::string_view s, Glow& out) noexcept;
 
+// Effects can be layered: "explosion+shockwave" draws the second over the
+// first on one canvas. The first gives the size, length and speed; the result
+// loops only if every layer loops.
+inline constexpr int kMaxLayers = 4;
+
 struct Options {
-    std::string id;
+    std::string id;           // one effect, or up to kMaxLayers joined with '+' (back to front)
     int size = 0;             // canvas size in pixels (16..256); 0 = the effect's own
     int frames = 0;           // 4..120; 0 = the effect's own
     int fps = 0;              // 4..60; 0 = the effect's own

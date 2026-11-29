@@ -648,7 +648,7 @@ std::vector<Tool> aceStudioTools(const ToolEnv& envIn) {
                              "frame rectangles and durations. Ids come from "
                              "pixel_fx_list; \"all\" renders every effect.") +
                      kPathNote,
-                 obj({{"effect", str("Effect id from pixel_fx_list (for example firework-burst), or \"all\"")},
+                 obj({{"effect", str("Effect id from pixel_fx_list (for example firework-burst), several joined with + to layer them on one canvas (explosion+shockwave, at most 4), or \"all\"")},
                       {"out", str("Output folder")},
                       {"size", integer("Canvas size in pixels (default: the effect's own, 32-96)", 16, 256)},
                       {"frames", integer("Length in frames (default: the effect's own)", 4, 120)},

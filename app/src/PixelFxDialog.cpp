@@ -98,7 +98,7 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
     m_frameLabel = new QLabel(this);
     m_frameLabel->setMinimumWidth(56);
     transport->addWidget(m_frameLabel);
-    auto* backdropLabel = new QLabel(tr("Back&drop:"), this);
+    auto* backdropLabel = new QLabel(tr("&Backdrop:"), this);
     m_backdrop = new QComboBox(this);
     m_backdrop->setAccessibleName(tr("Preview backdrop"));
     m_backdrop->addItem(tr("Dark"), 0);
@@ -131,7 +131,7 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
     m_fps->setRange(4, 60);
     m_fps->setSuffix(tr(" fps"));
     m_fps->setAccessibleName(tr("Frames per second"));
-    form->addRow(tr("S&peed:"), m_fps);
+    form->addRow(tr("Spee&d:"), m_fps);
     m_palette = new QComboBox(this);
     m_palette->setAccessibleName(tr("Colours"));
     m_palette->addItem(tr("The effect's own colours"), QString());
@@ -162,6 +162,14 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
     m_outline->setToolTip(tr("Draws a dark line around solid shapes so light effects (slash, snow, lightning) read on a light "
                              "background. Single sparks and the glow are left alone. Adds one colour."));
     form->addRow(QString(), m_outline);
+    m_layer = new QComboBox(this);
+    m_layer->setAccessibleName(tr("Effect drawn on top"));
+    m_layer->addItem(tr("Nothing"), QString());
+    for (const fx::Info& i : fx::catalog()) m_layer->addItem(tr("%1: %2").arg(qs(i.category), qs(i.name)), qs(i.id));
+    m_layer->setMaxVisibleItems(18);
+    m_layer->setToolTip(tr("Draws a second effect over this one on the same canvas, for example a shockwave over an explosion or a "
+                           "hit spark over a slash. It takes this effect's size, length and speed."));
+    form->addRow(tr("On to&p of it:"), m_layer);
     m_angle = new QComboBox(this);
     m_angle->setAccessibleName(tr("Turn"));
     m_angle->addItem(tr("As drawn"), 0);
@@ -216,6 +224,7 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
     connect(m_mirror, &QCheckBox::toggled, this, later);
     connect(m_outline, &QCheckBox::toggled, this, later);
     connect(m_angle, &QComboBox::currentIndexChanged, this, later);
+    connect(m_layer, &QComboBox::currentIndexChanged, this, later);
     connect(m_playButton, &QPushButton::clicked, this, [this] { setPlaying(!m_playing); });
     connect(m_scrub, &QSlider::valueChanged, this, [this](int value) {
         if (value == m_frame) return;   // set by the preview itself
@@ -250,6 +259,7 @@ void PixelFxDialog::rebuild() {
     fx::Options o;
     o.id = currentId().toStdString();
     if (o.id.empty()) return;
+    if (const QString top = m_layer->currentData().toString(); !top.isEmpty()) o.id += "+" + top.toStdString();
     o.size = m_size->value();
     o.frames = m_frames->value();
     o.fps = m_fps->value();

@@ -315,6 +315,10 @@ nature, combat, pickups, emotes, sci-fi) and it plays in the preview.
 - **Dark outline**: a one-pixel dark line around shapes, so light effects (slash, snow,
   lightning) read on a light background. Lone sparks, pixels that are fading out and the glow
   are left alone. It adds one colour to the effect.
+- **On top of it**: draws a second effect over this one on the same canvas (a shockwave over an
+  explosion, a hit spark over a slash). It takes this effect's size, length and speed and keeps
+  its own colours; the result loops only if both loop. From the command line, join up to four
+  with `+`: `fx render explosion+shockwave+debris-burst --out effects`.
 - **Turn**: a quarter turn right (an effect that points right then points down), a half turn,
   or a quarter turn left (it points up), applied after mirroring. Quarter turns move pixels without changing
   them. Effects with gravity (rain, sparks that fall) turn with everything else.

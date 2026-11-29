@@ -1134,7 +1134,8 @@ void bind(sol::state_view lua, Runtime& rt) {
             if (!pixelfx::glowFromString(t["glow"].get_or(std::string("dither")), o.glow)) fail("glow is \"dither\", \"soft\" or \"none\"");
         }
         // Refuse before rendering what would not fit in the script's memory.
-        if (const pixelfx::Info* info = pixelfx::find(id)) {
+        // (A layered id, "a+b", takes its size and length from the first effect.)
+        if (const pixelfx::Info* info = pixelfx::find(id.substr(0, id.find('+')))) {
             const std::size_t n = static_cast<std::size_t>(o.size ? std::clamp(o.size, 16, 256) : info->size);
             ensureRoom(n * n * 4 * static_cast<std::size_t>(o.frames ? std::clamp(o.frames, 4, 120) : info->frames));
         }

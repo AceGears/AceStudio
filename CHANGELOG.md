@@ -81,6 +81,8 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
   ramps, the glow (dithered, soft or none), mirroring (effects that travel point right), a turn in quarter turns (`--angle 90|180|270`, so a fireball or a slash can point up or down; pixels move, none change) and a seed; the same seed gives the same animation.
   **Dark outline** (`--outline`) draws a one-pixel dark line around shapes of four or more joined pixels, so light effects
   (slash, snow, lightning) read on a light background; lone sparks, fading pixels and the glow are left alone, and it adds one colour.
+  **Layers:** `explosion+shockwave` draws up to four effects on one canvas, back to front (the dialog's *On top of it* list adds one);
+  the first gives the size, length and speed, each keeps its own colours, and the result loops only if every layer does.
   Under the preview: Pause/Play, a frame slider, and a backdrop choice (dark, light, grey, checkerboard) for judging an effect
   on the kind of background the game has (CI-built; not yet run on the test PC).
   A saved sheet is one row of frames while that is at most 4096 px wide; a longer effect wraps onto more rows, and the

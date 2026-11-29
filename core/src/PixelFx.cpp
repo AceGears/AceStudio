@@ -188,7 +188,11 @@ public:
         });
     }
 
+    // After finish(): true where the pixel is glow, not something drawn.
+    bool isGlow(int X, int Y) const { return !m_isGlow.empty() && m_isGlow[static_cast<std::size_t>(Y * m_n + X)] != 0; }
+
     Image finish(Glow mode, bool outline = false) {
+        m_isGlow.assign(static_cast<std::size_t>(m_n) * static_cast<std::size_t>(m_n), 0);
         if (outline) {
             // Around shapes only: pieces of four or more pixels joined by
             // their sides. A lone spark keeps its look, pixels that are
@@ -232,6 +236,7 @@ public:
                 const float g = m_glow[i];
                 if (g <= 0.02f || m_img.pixel(X, Y).a) continue;
                 const Rgba8 c = m_glowColour[i];
+                m_isGlow[i] = 1;
                 if (mode == Glow::Dither) {
                     // Sparse light: at most a quarter of the pixels, thinning
                     // outwards, so it reads as a haze and not as a grid.
@@ -249,6 +254,7 @@ private:
     Image m_img;
     std::vector<float> m_glow, m_glowBest;
     std::vector<Rgba8> m_glowColour;
+    std::vector<std::uint8_t> m_isGlow;
 };
 
 struct Ctx {
@@ -1870,12 +1876,29 @@ bool glowFromString(std::string_view s, Glow& out) noexcept {
 }
 
 Result<Clip> render(const Options& opt) {
-    const Entry* entry = nullptr;
-    for (const Entry& e : entries())
-        if (e.info.id == opt.id) entry = &e;
-    if (!entry) return Error{ErrorCode::NotFound, "Unknown effect \"" + opt.id + "\""};
+    // "explosion+shockwave": layers, the first at the back.
+    std::vector<const Entry*> layers;
+    for (std::size_t from = 0; from <= opt.id.size();) {
+        const std::size_t plus = std::min(opt.id.find('+', from), opt.id.size());
+        const std::string one = opt.id.substr(from, plus - from);
+        const Entry* entry = nullptr;
+        for (const Entry& e : entries())
+            if (e.info.id == one) entry = &e;
+        if (!entry) return Error{ErrorCode::NotFound, "Unknown effect \"" + one + "\""};
+        layers.push_back(entry);
+        from = plus + 1;
+    }
+    if (static_cast<int>(layers.size()) > kMaxLayers)
+        return Error{ErrorCode::InvalidArgument, "At most " + std::to_string(kMaxLayers) + " effects can be layered"};
     Clip clip;
-    clip.info = entry->info;
+    clip.info = layers.front()->info;   // the first effect gives the size, length and speed
+    for (std::size_t k = 1; k < layers.size(); ++k) {
+        const Info& more = layers[k]->info;
+        clip.info.id += "+" + more.id;
+        clip.info.name += " + " + more.name;
+        clip.info.description += " With: " + more.description;
+        clip.info.loops = clip.info.loops && more.loops;   // one layer that ends makes it a one-shot
+    }
     if (opt.size) {
         if (opt.size < 16 || opt.size > 256) return Error{ErrorCode::InvalidArgument, "Effect size must be 16 to 256 pixels"};
         clip.info.size = opt.size;
@@ -1890,25 +1913,48 @@ Result<Clip> render(const Options& opt) {
     }
     if (opt.angle != 0 && opt.angle != 90 && opt.angle != 180 && opt.angle != 270)
         return Error{ErrorCode::InvalidArgument, "Effect angle must be 0, 90, 180 or 270 degrees"};
-    Ctx o;
-    o.seed = opt.seed;
-    o.size = clip.info.size;
-    o.frames = clip.info.frames;
-    o.S = *rampByName("smoke");
-    if (opt.palette.empty()) {
-        o.A = *rampByName(entry->info.palette);
-        o.B = *rampByName(entry->accent);
-    } else {
-        const Ramp* r = rampByName(opt.palette);
-        if (!r) return Error{ErrorCode::InvalidArgument, "Unknown palette \"" + opt.palette + "\""};
-        o.A = o.B = *r;
+    const Ramp* over = nullptr;
+    if (!opt.palette.empty()) {
+        over = rampByName(opt.palette);
+        if (!over) return Error{ErrorCode::InvalidArgument, "Unknown palette \"" + opt.palette + "\""};
         clip.info.palette = opt.palette;
     }
-    for (int f = 0; f < o.frames; ++f) {
-        Painter p(o.size);
-        o.frame = f;
-        entry->fn(p, static_cast<double>(f) / o.frames, o);
-        Image frame = p.finish(opt.glow, opt.outline);
+    const int n = clip.info.size;
+    for (int f = 0; f < clip.info.frames; ++f) {
+        Image frame;
+        for (std::size_t k = 0; k < layers.size(); ++k) {
+            const Entry& entry = *layers[k];
+            Ctx o;
+            o.seed = opt.seed + static_cast<unsigned>(k) * 7919u;   // layers do not share a particle pattern
+            o.size = n;
+            o.frames = clip.info.frames;
+            o.frame = f;
+            o.S = *rampByName("smoke");
+            o.A = over ? *over : *rampByName(entry.info.palette);
+            o.B = over ? *over : *rampByName(entry.accent);
+            Painter p(n);
+            entry.fn(p, static_cast<double>(f) / o.frames, o);
+            Image layer = p.finish(opt.glow, opt.outline);
+            if (k == 0) {
+                frame = std::move(layer);
+                continue;
+            }
+            for (int y = 0; y < n; ++y)
+                for (int x = 0; x < n; ++x) {
+                    const Rgba8 top = layer.pixel(x, y), under = frame.pixel(x, y);
+                    if (top.a == 0) continue;
+                    // Dithered glow is light, not substance: it never covers the layer below.
+                    if (top.a == 255 && under.a == 255 && p.isGlow(x, y)) continue;
+                    if (top.a == 255 || under.a == 0) {
+                        frame.setPixel(x, y, top);
+                        continue;
+                    }
+                    // Soft glow over what is below: ordinary alpha blending.
+                    const int a = top.a, ia = 255 - a, outA = a + under.a * ia / 255;
+                    auto mix = [&](int t, int u) { return static_cast<std::uint8_t>((t * a + u * under.a * ia / 255) / std::max(1, outA)); };
+                    frame.setPixel(x, y, Rgba8{mix(top.r, under.r), mix(top.g, under.g), mix(top.b, under.b), static_cast<std::uint8_t>(outA)});
+                }
+        }
         if (opt.mirror) {   // face the other way
             Image flipped(frame.width(), frame.height());
             for (int y = 0; y < frame.height(); ++y)
@@ -1916,7 +1962,6 @@ Result<Clip> render(const Options& opt) {
             frame = std::move(flipped);
         }
         if (opt.angle) {   // quarter turns clockwise: every pixel moves, none changes
-            const int n = frame.width();
             Image turned(n, n);
             for (int y = 0; y < n; ++y)
                 for (int x = 0; x < n; ++x) {

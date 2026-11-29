@@ -618,6 +618,8 @@ TEST_CASE("Lua renders the code-made effects", "[script][pixelfx]") {
         for y = 0, 95, 5 do for x = 0, 95, 5 do assert(down.frames[4]:get(95 - y, x) == big.frames[4]:get(x, y)) end end
         assert(not pcall(ace.pixel_fx, 'flame', {angle = 30}))
         assert(#ace.pixel_fx('slash', {outline = true}).frames == 10)
+        local both = ace.pixel_fx('slash+hit-spark')
+        assert(both.id == 'slash+hit-spark' and #both.frames == 10 and not both.loops)
     )");
     INFO(errorOf(r));
     REQUIRE(r);

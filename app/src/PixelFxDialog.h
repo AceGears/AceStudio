@@ -66,6 +66,7 @@ private:
     QCheckBox* m_mirror = nullptr;
     QCheckBox* m_outline = nullptr;
     QComboBox* m_angle = nullptr;
+    QComboBox* m_layer = nullptr;
     QPushButton* m_openButton = nullptr;
     QPushButton* m_exportButton = nullptr;
     QLineEdit* m_search = nullptr;
