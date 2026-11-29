@@ -4,6 +4,7 @@
 #include "HttpSecurity.h"
 #include "McpProtocol.h"
 
+#include <set>
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -669,4 +670,29 @@ TEST_CASE("MCP HTTP: bearer tokens", "[mcp][security]") {
     }
     CHECK_FALSE(readTokenFile(dir / "empty"));
     CHECK_FALSE(readTokenFile(dir / "missing"));
+}
+
+TEST_CASE("Every AceStudio tool has a well-formed input schema", "[mcp][tools]") {
+    // A schema built from `{}` instead of json::object() serialises as null
+    // and fails MCP conformance (tools-list, json-schema-2020-12).
+    acestudio::mcp::ToolEnv env;
+    const auto content = acestudio::mcp::aceStudioContent(env);
+    REQUIRE(content.tools.size() > 20);
+    std::set<std::string> names;
+    for (const auto& t : content.tools) {
+        INFO(t.name);
+        CHECK(names.insert(t.name).second);
+        CHECK(!t.title.empty());
+        CHECK(!t.description.empty());
+        REQUIRE(t.inputSchema.is_object());
+        CHECK(t.inputSchema["type"] == "object");
+        REQUIRE(t.inputSchema.contains("properties"));
+        CHECK(t.inputSchema["properties"].is_object());
+        if (t.inputSchema.contains("required")) {
+            for (const auto& r : t.inputSchema["required"]) CHECK(t.inputSchema["properties"].contains(r.get<std::string>()));
+        }
+        CHECK(static_cast<bool>(t.run));
+    }
+    CHECK(names.count("pixel_fx") == 1);
+    CHECK(names.count("pixel_fx_list") == 1);
 }

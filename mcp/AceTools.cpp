@@ -635,7 +635,7 @@ std::vector<Tool> aceStudioTools(const ToolEnv& envIn) {
                  "Lists the pixel effects AceStudio generates from code (no AI model, no source image): explosions, fire, "
                  "magic, ice, lightning, water, weather, combat and pickups, with each effect's id, default size, length "
                  "and whether it loops, and the palette names for pixel_fx.",
-                 obj({}, {}), readOnly(),
+                 obj(json::object()), readOnly(),
                  [envPtr](const json& a, const ToolCall& call) {
                      ArgBuilder b{*envPtr, a, {"fx", "list"}, {}};
                      return fromCli(runCli(*envPtr, b.args, call));

@@ -35,7 +35,8 @@ Correctness → security/data integrity → stability → animation/art quality 
 - Lead: `claude --agent acestudio-chief-architect` (only the main session can spawn subagents).
 - Activate the minimum set of specialists. Serialize dependent work.
 - Veto reviewers: animation-director, pixel-art-director, cybersecurity-engineer, qa-engineer.
-- Ask the user before pushing, publishing, paid cloud use, deleting user data, removing features, or making incompatible format changes.
+- **Push to `main` without asking** (the user's standing instruction of 2026-11-29): commit finished, tested work and push it, so CI builds the nightly. Use an `agents/*` branch only for work that should be CI-built before it merges.
+- Ask the user before publishing a release, paid cloud use, deleting user data, removing features, or making incompatible format changes.
 
 ## Animation and AI standards
 Animation: see `docs/agents/ANIMATION_STANDARDS.md` (anatomy constant, parts attached, articulated not warped, depth-correct, turns not flips, seamless loops, palette and grid preserved). Check with the `animation-quality` skill; `core/src/AnimationQA.cpp` is the in-app counterpart.

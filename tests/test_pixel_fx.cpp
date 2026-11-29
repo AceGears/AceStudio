@@ -43,7 +43,7 @@ Clip make(const std::string& id, Glow glow = Glow::Dither, const std::string& pa
 
 TEST_CASE("The effect catalogue is consistent", "[pixelfx]") {
     const auto& list = catalog();
-    REQUIRE(list.size() >= 30);
+    REQUIRE(list.size() >= 62);
     std::set<std::string> ids, categories;
     for (const Info& i : list) {
         INFO(i.id);
@@ -54,7 +54,7 @@ TEST_CASE("The effect catalogue is consistent", "[pixelfx]") {
         CHECK(find(i.id) == &i);
         categories.insert(i.category);
     }
-    CHECK(categories.size() >= 8);
+    CHECK(categories.size() >= 10);
     CHECK(find("no-such-effect") == nullptr);
     CHECK(paletteRamp("no-such-palette").empty());
     for (const std::string& p : paletteNames()) CHECK(paletteRamp(p).size() == 6);
