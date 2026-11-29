@@ -1,0 +1,180 @@
+#include "acestudio/core/PixelFx.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <cstdint>
+#include <set>
+#include <string>
+#include <vector>
+
+using namespace acestudio;
+using namespace acestudio::pixelfx;
+
+namespace {
+
+std::uint32_t key(Rgba8 c) { return (std::uint32_t(c.r) << 16) | (std::uint32_t(c.g) << 8) | c.b; }
+
+long opaque(const Image& img) {
+    long n = 0;
+    for (const Rgba8& c : img.pixels()) n += c.a ? 1 : 0;
+    return n;
+}
+
+long differing(const Image& a, const Image& b) {
+    long n = 0;
+    for (std::size_t i = 0; i < a.pixels().size(); ++i) n += a.pixels()[i] != b.pixels()[i] ? 1 : 0;
+    return n;
+}
+
+Clip make(const std::string& id, Glow glow = Glow::Dither, const std::string& palette = {}, unsigned seed = 1, int size = 0) {
+    Options o;
+    o.id = id;
+    o.glow = glow;
+    o.palette = palette;
+    o.seed = seed;
+    o.size = size;
+    auto c = render(o);
+    REQUIRE(c);
+    return c.value();
+}
+
+} // namespace
+
+TEST_CASE("The effect catalogue is consistent", "[pixelfx]") {
+    const auto& list = catalog();
+    REQUIRE(list.size() >= 30);
+    std::set<std::string> ids, categories;
+    for (const Info& i : list) {
+        INFO(i.id);
+        CHECK(ids.insert(i.id).second);
+        CHECK(!i.name.empty());
+        CHECK(!i.description.empty());
+        CHECK(!paletteRamp(i.palette).empty());
+        CHECK(find(i.id) == &i);
+        categories.insert(i.category);
+    }
+    CHECK(categories.size() >= 8);
+    CHECK(find("no-such-effect") == nullptr);
+    CHECK(paletteRamp("no-such-palette").empty());
+    for (const std::string& p : paletteNames()) CHECK(paletteRamp(p).size() == 6);
+}
+
+TEST_CASE("Every effect is pixel art: whole pixels, binary alpha, a short palette", "[pixelfx]") {
+    // Every colour an effect may use: the ramps and white.
+    std::set<std::uint32_t> allowed{0xffffff};
+    for (const std::string& p : paletteNames())
+        for (const Rgba8& c : paletteRamp(p)) allowed.insert(key(c));
+    for (const Info& info : catalog()) {
+        INFO(info.id);
+        const Clip c = make(info.id);
+        REQUIRE(static_cast<int>(c.frames.size()) == info.frames);
+        REQUIRE(c.durations.size() == c.frames.size());
+        std::set<std::uint32_t> used;
+        long most = 0;
+        for (const Image& f : c.frames) {
+            REQUIRE(f.width() == info.size);
+            REQUIRE(f.height() == info.size);
+            most = std::max(most, opaque(f));
+            for (const Rgba8& px : f.pixels()) {
+                REQUIRE((px.a == 0 || px.a == 255));
+                if (px.a) used.insert(key(px));
+            }
+        }
+        // Something is drawn, and it does not flood the canvas.
+        CHECK(most >= 12);
+        CHECK(most <= static_cast<long>(info.size) * info.size * 3 / 4);
+        // At most three ramps and white.
+        CHECK(used.size() <= 19);
+        for (std::uint32_t k : used) CHECK(allowed.count(k) == 1);
+    }
+}
+
+TEST_CASE("One-shot effects end empty, loops close", "[pixelfx]") {
+    for (const Info& info : catalog()) {
+        INFO(info.id);
+        const Clip c = make(info.id, Glow::None);
+        long most = 0;
+        for (const Image& f : c.frames) most = std::max(most, opaque(f));
+        if (!info.loops) {
+            // The last frame is nearly gone: the effect can be removed after it.
+            CHECK(opaque(c.frames.back()) * 8 <= most);
+        } else {
+            // The step from the last frame back to the first is no bigger
+            // than the biggest step inside the loop.
+            long inside = 0;
+            for (std::size_t i = 1; i < c.frames.size(); ++i) inside = std::max(inside, differing(c.frames[i - 1], c.frames[i]));
+            CHECK(differing(c.frames.back(), c.frames.front()) <= inside * 3 / 2 + 4);
+            // And no frame is empty.
+            for (const Image& f : c.frames) CHECK(opaque(f) > 0);
+        }
+    }
+}
+
+TEST_CASE("An effect is repeatable from its seed", "[pixelfx]") {
+    for (const char* id : {"firework-burst", "explosion", "portal", "rain"}) {
+        INFO(id);
+        const Clip a = make(id, Glow::Dither, {}, 7), b = make(id, Glow::Dither, {}, 7), c = make(id, Glow::Dither, {}, 8);
+        bool same = true, other = false;
+        for (std::size_t i = 0; i < a.frames.size(); ++i) {
+            same = same && a.frames[i] == b.frames[i];
+            other = other || !(a.frames[i] == c.frames[i]);
+        }
+        CHECK(same);
+        CHECK(other);
+    }
+}
+
+TEST_CASE("A palette recolours an effect; glow modes", "[pixelfx]") {
+    std::set<std::uint32_t> ice{0xffffff};
+    for (const Rgba8& c : paletteRamp("ice")) ice.insert(key(c));
+    for (const Rgba8& c : paletteRamp("smoke")) ice.insert(key(c));   // explosions keep their smoke
+    for (const char* id : {"firework-burst", "explosion", "flame", "magic-burst"}) {
+        INFO(id);
+        const Clip c = make(id, Glow::Dither, "ice");
+        CHECK(c.info.palette == "ice");
+        for (const Image& f : c.frames)
+            for (const Rgba8& px : f.pixels())
+                if (px.a) REQUIRE(ice.count(key(px)) == 1);
+    }
+    // Soft glow is the only mode with see-through pixels; no glow draws less.
+    const Clip soft = make("magic-burst", Glow::Soft), dith = make("magic-burst", Glow::Dither), none = make("magic-burst", Glow::None);
+    bool partial = false;
+    for (const Rgba8& px : soft.frames[2].pixels()) partial = partial || (px.a > 0 && px.a < 255);
+    CHECK(partial);
+    CHECK(opaque(dith.frames[2]) > opaque(none.frames[2]));
+}
+
+TEST_CASE("Size, length and speed can be chosen, within limits", "[pixelfx]") {
+    Options o;
+    o.id = "firework-burst";
+    o.size = 128;
+    o.frames = 60;
+    o.fps = 30;
+    auto big = render(o);
+    REQUIRE(big);
+    CHECK(big.value().frames.size() == 60);
+    CHECK(big.value().frames[0].width() == 128);
+    CHECK(big.value().durations[0] == 33);
+    // A bigger canvas has more detail, not bigger pixels.
+    const Clip small = make("firework-burst", Glow::None, {}, 1, 48);
+    long a = 0, b = 0;
+    for (const Image& f : small.frames) a = std::max(a, opaque(f));
+    for (const Image& f : big.value().frames) b = std::max(b, opaque(f));
+    CHECK(b > a * 2);
+    auto bad = [](const char* id, int size, int frames, int fps, const char* palette) {
+        Options bo;
+        bo.id = id;
+        bo.size = size;
+        bo.frames = frames;
+        bo.fps = fps;
+        bo.palette = palette;
+        return !render(bo);
+    };
+    CHECK(bad("firework-burst", 8, 0, 0, ""));
+    CHECK(bad("firework-burst", 300, 0, 0, ""));
+    CHECK(bad("firework-burst", 0, 2, 0, ""));
+    CHECK(bad("firework-burst", 0, 0, 100, ""));
+    CHECK(bad("nothing", 0, 0, 0, ""));
+    CHECK(bad("flame", 0, 0, 0, "nope"));
+}

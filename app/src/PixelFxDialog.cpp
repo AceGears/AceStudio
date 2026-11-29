@@ -1,0 +1,235 @@
+#include "PixelFxDialog.h"
+
+#include "QtBridge.h"
+
+#include <QComboBox>
+#include <QDialogButtonBox>
+#include <QFormLayout>
+#include <QHBoxLayout>
+#include <QIcon>
+#include <QLabel>
+#include <QPainter>
+#include <QPixmap>
+#include <QPushButton>
+#include <QRandomGenerator>
+#include <QSpinBox>
+#include <QTimer>
+#include <QTreeWidget>
+#include <QVBoxLayout>
+
+#include <algorithm>
+
+namespace acestudio::ui {
+
+namespace fx = ::acestudio::pixelfx;
+
+PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_open(std::move(open)) {
+    setWindowTitle(tr("Effect Generator"));
+    resize(860, 600);
+    auto* root = new QVBoxLayout(this);
+    auto* intro = new QLabel(tr("Pixel effects made by code, not by an AI model: particles are moved, snapped to whole pixels, coloured "
+                                "from a six-colour ramp and faded by dropping pixels. The same seed always gives the same animation."),
+                             this);
+    intro->setWordWrap(true);
+    intro->setProperty("role", "muted");
+    root->addWidget(intro);
+    auto* row = new QHBoxLayout;
+    root->addLayout(row, 1);
+
+    m_tree = new QTreeWidget(this);
+    m_tree->setAccessibleName(tr("Effects"));
+    m_tree->setHeaderHidden(true);
+    m_tree->setMinimumWidth(220);
+    m_tree->setMaximumWidth(280);
+    QTreeWidgetItem* group = nullptr;
+    QTreeWidgetItem* first = nullptr;
+    for (const fx::Info& i : fx::catalog()) {
+        if (!group || group->text(0) != qs(i.category)) {
+            group = new QTreeWidgetItem(m_tree, {qs(i.category)});
+            group->setFlags(Qt::ItemIsEnabled);
+            group->setExpanded(true);
+        }
+        auto* item = new QTreeWidgetItem(group, {qs(i.name)});
+        item->setData(0, Qt::UserRole, qs(i.id));
+        item->setToolTip(0, qs(i.description));
+        if (!first) first = item;
+    }
+    row->addWidget(m_tree);
+
+    auto* right = new QVBoxLayout;
+    row->addLayout(right, 1);
+    m_preview = new QLabel(this);
+    m_preview->setMinimumSize(320, 320);
+    m_preview->setAlignment(Qt::AlignCenter);
+    m_preview->setProperty("card", true);
+    m_preview->setAccessibleName(tr("Effect preview"));
+    right->addWidget(m_preview, 1);
+    m_info = new QLabel(this);
+    m_info->setWordWrap(true);
+    m_info->setProperty("role", "muted");
+    right->addWidget(m_info);
+
+    auto* form = new QFormLayout;
+    right->addLayout(form);
+    m_size = new QSpinBox(this);
+    m_size->setRange(16, 256);
+    m_size->setSuffix(tr(" px"));
+    m_size->setAccessibleName(tr("Canvas size"));
+    m_size->setToolTip(tr("The canvas is square. A bigger canvas has more detail and more particles, not bigger pixels."));
+    form->addRow(tr("&Size:"), m_size);
+    m_frames = new QSpinBox(this);
+    m_frames->setRange(4, 120);
+    m_frames->setAccessibleName(tr("Length in frames"));
+    form->addRow(tr("&Frames:"), m_frames);
+    m_fps = new QSpinBox(this);
+    m_fps->setRange(4, 60);
+    m_fps->setSuffix(tr(" fps"));
+    m_fps->setAccessibleName(tr("Frames per second"));
+    form->addRow(tr("S&peed:"), m_fps);
+    m_palette = new QComboBox(this);
+    m_palette->setAccessibleName(tr("Colours"));
+    m_palette->addItem(tr("The effect's own colours"), QString());
+    for (const std::string& name : fx::paletteNames()) {
+        // A swatch of the ramp, dark to light.
+        const std::vector<Rgba8> ramp = fx::paletteRamp(name);
+        QPixmap swatch(static_cast<int>(ramp.size()) * 8, 12);
+        QPainter painter(&swatch);
+        for (std::size_t k = 0; k < ramp.size(); ++k)
+            painter.fillRect(static_cast<int>(k) * 8, 0, 8, 12, QColor(ramp[k].r, ramp[k].g, ramp[k].b));
+        painter.end();
+        QString label = qs(name);
+        label[0] = label[0].toUpper();
+        m_palette->addItem(QIcon(swatch), label, qs(name));
+    }
+    m_palette->setIconSize(QSize(48, 12));
+    form->addRow(tr("&Colours:"), m_palette);
+    m_glow = new QComboBox(this);
+    m_glow->setAccessibleName(tr("Glow"));
+    m_glow->addItem(tr("Dithered (pixel art: no see-through pixels)"), static_cast<int>(fx::Glow::Dither));
+    m_glow->addItem(tr("Soft (see-through, for engines that blend)"), static_cast<int>(fx::Glow::Soft));
+    m_glow->addItem(tr("None"), static_cast<int>(fx::Glow::None));
+    form->addRow(tr("&Glow:"), m_glow);
+    auto* seedRow = new QHBoxLayout;
+    m_seed = new QSpinBox(this);
+    m_seed->setRange(0, 999999);
+    m_seed->setValue(1);
+    m_seed->setAccessibleName(tr("Seed"));
+    m_seed->setToolTip(tr("The particle pattern. The same seed gives the same animation."));
+    auto* shuffle = new QPushButton(tr("&New Variation"), this);
+    connect(shuffle, &QPushButton::clicked, this, [this] { m_seed->setValue(static_cast<int>(QRandomGenerator::global()->bounded(1000000))); });
+    seedRow->addWidget(m_seed);
+    seedRow->addWidget(shuffle);
+    seedRow->addStretch();
+    form->addRow(tr("S&eed:"), seedRow);
+
+    auto* buttons = new QDialogButtonBox(this);
+    m_openButton = buttons->addButton(tr("Open as Animation"), QDialogButtonBox::AcceptRole);
+    buttons->addButton(QDialogButtonBox::Close);
+    connect(m_openButton, &QPushButton::clicked, this, &PixelFxDialog::openDocument);
+    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    root->addWidget(buttons);
+
+    m_timer = new QTimer(this);
+    m_timer->setSingleShot(true);
+    connect(m_timer, &QTimer::timeout, this, &PixelFxDialog::showFrame);
+    // Typing in a spin box renders once it settles, not on every digit.
+    m_debounce = new QTimer(this);
+    m_debounce->setSingleShot(true);
+    m_debounce->setInterval(80);
+    connect(m_debounce, &QTimer::timeout, this, &PixelFxDialog::rebuild);
+    auto later = [this] {
+        if (!m_loading) m_debounce->start();
+    };
+    connect(m_tree, &QTreeWidget::currentItemChanged, this, &PixelFxDialog::effectChanged);
+    for (QSpinBox* s : {m_size, m_frames, m_fps, m_seed}) connect(s, &QSpinBox::valueChanged, this, later);
+    connect(m_palette, &QComboBox::currentIndexChanged, this, later);
+    connect(m_glow, &QComboBox::currentIndexChanged, this, later);
+    if (first) m_tree->setCurrentItem(first);
+}
+
+QString PixelFxDialog::currentId() const {
+    const QTreeWidgetItem* item = m_tree->currentItem();
+    return item ? item->data(0, Qt::UserRole).toString() : QString();
+}
+
+void PixelFxDialog::effectChanged() {
+    const fx::Info* info = fx::find(currentId().toStdString());
+    m_openButton->setEnabled(info != nullptr);
+    if (!info) return;   // a category row
+    m_loading = true;
+    m_size->setValue(info->size);
+    m_frames->setValue(info->frames);
+    m_fps->setValue(info->fps);
+    m_loading = false;
+    rebuild();
+}
+
+void PixelFxDialog::rebuild() {
+    fx::Options o;
+    o.id = currentId().toStdString();
+    if (o.id.empty()) return;
+    o.size = m_size->value();
+    o.frames = m_frames->value();
+    o.fps = m_fps->value();
+    o.seed = static_cast<unsigned>(m_seed->value());
+    o.palette = m_palette->currentData().toString().toStdString();
+    o.glow = static_cast<fx::Glow>(m_glow->currentData().toInt());
+    auto clip = fx::render(o);
+    if (!clip) {
+        m_timer->stop();
+        m_preview->clear();
+        m_info->setText(qs(clip.error().message));
+        m_openButton->setEnabled(false);
+        m_clip = {};
+        return;
+    }
+    m_clip = std::move(clip).value();
+    m_openButton->setEnabled(true);
+    const double seconds = static_cast<double>(m_clip.info.frames) / m_clip.info.fps;
+    m_info->setText(tr("%1 %2 frames of %3 × %3 px, %4 s, %5.")
+                        .arg(qs(m_clip.info.description))
+                        .arg(m_clip.info.frames)
+                        .arg(m_clip.info.size)
+                        .arg(seconds, 0, 'f', 1)
+                        .arg(m_clip.info.loops ? tr("a seamless loop") : tr("plays once and ends empty")));
+    m_frame = 0;
+    showFrame();
+}
+
+void PixelFxDialog::showFrame() {
+    if (m_clip.frames.empty()) return;
+    if (m_frame >= static_cast<int>(m_clip.frames.size())) m_frame = 0;
+    const Image& f = m_clip.frames[static_cast<std::size_t>(m_frame)];
+    // Whole-number zoom on a dark backdrop, where effects are judged.
+    const int room = std::max(1, std::min(m_preview->width(), m_preview->height()) - 8);
+    const int scale = std::max(1, room / std::max(1, f.width()));
+    const QImage q = toQImage(f).scaled(f.width() * scale, f.height() * scale, Qt::KeepAspectRatio, Qt::FastTransformation);
+    QPixmap pm(q.size());
+    pm.fill(QColor(22, 20, 34));
+    QPainter painter(&pm);
+    painter.drawImage(0, 0, q);
+    painter.end();
+    m_preview->setPixmap(pm);
+    const int ms = std::max(10, m_clip.durations[static_cast<std::size_t>(m_frame)]);
+    // A one-shot rests for a moment before it replays.
+    const bool last = m_frame + 1 == static_cast<int>(m_clip.frames.size());
+    m_timer->start(last && !m_clip.info.loops ? std::max(ms, 500) : ms);
+    ++m_frame;
+}
+
+void PixelFxDialog::openDocument() {
+    if (m_debounce->isActive()) {   // an option was just changed: use it
+        m_debounce->stop();
+        rebuild();
+    }
+    if (m_clip.frames.empty() || !m_open) return;
+    AnimationTag tag;
+    tag.name = m_clip.info.id;
+    tag.fromFrame = 0;
+    tag.toFrame = static_cast<int>(m_clip.frames.size()) - 1;
+    tag.repeat = m_clip.info.loops ? 0 : 1;
+    m_open(m_clip.frames, m_clip.durations, {tag}, qs(m_clip.info.id));
+    accept();
+}
+
+} // namespace acestudio::ui

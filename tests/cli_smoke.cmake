@@ -690,5 +690,28 @@ run(0 new "${WORKDIR}/after-trial.acestudio" --width 8 --height 8)
 run(0 render "${P}" --out "${WORKDIR}/after.png")
 run(1 licence)
 
+# ---- Effects made by code
+run(0 --json fx list)
+string(JSON n_fx LENGTH "${LAST_OUT}" effects)
+string(JSON n_pal LENGTH "${LAST_OUT}" palettes)
+if(n_fx LESS 30 OR NOT n_pal EQUAL 15)
+    message(FATAL_ERROR "fx list: expected at least 30 effects and 15 palettes: ${LAST_OUT}")
+endif()
+set(FX "${WORKDIR}/fx")
+run(0 --json fx render explosion --out "${FX}" --size 48 --frames 12 --fps 24 --palette ice --glow none --seed 5)
+string(JSON fx_frames GET "${LAST_OUT}" effects 0 frames)
+string(JSON fx_w GET "${LAST_OUT}" effects 0 frameWidth)
+if(NOT fx_frames EQUAL 12 OR NOT fx_w EQUAL 48 OR NOT EXISTS "${FX}/explosion.png" OR NOT EXISTS "${FX}/explosion.gif"
+   OR NOT EXISTS "${FX}/explosion.json")
+    message(FATAL_ERROR "fx render: expected 12 frames of 48 px and a PNG, GIF and JSON: ${LAST_OUT}")
+endif()
+run(2 fx render explosion --out "${FX}")                  # refuses to overwrite
+run(0 fx render explosion --out "${FX}" --force)
+run(1 fx render no-such-effect --out "${FX}")
+run(1 fx render flame --out "${FX}" --palette nope)
+run(1 fx render flame --out "${FX}" --size 4)
+run(1 fx render flame)                                    # no --out
+run(1 fx frobnicate)
+
 message(STATUS "cli_smoke passed")
 

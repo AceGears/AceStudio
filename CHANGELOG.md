@@ -72,6 +72,15 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
   rig lands (ADR-ANIM-001).
 
 ### Added
+- **Effect Generator: pixel effects made by code** (Animation › Effect Generator;
+  `acestudio-cli fx list|render`; MCP `pixel_fx_list`, `pixel_fx`). 30 effects in 9 categories
+  (explosions, fire, magic, ice, lightning, water, weather and nature, combat, pickups), with no AI
+  model and no source image. Each frame moves particles, snaps them to whole pixels, colours them
+  from a six-colour ramp and fades them by dropping pixels in an ordered pattern, so alpha stays
+  0 or 255 and no colour is invented. Choose the size (16-256 px), length, speed, one of 15 colour
+  ramps, the glow (dithered, soft or none) and a seed; the same seed gives the same animation.
+  Looping effects close seamlessly; one-shots end empty. Not built locally for the app: the dialog
+  is CI-verified only.
 - **Editable rigs saved with the project** (Rig panel; Animation › Auto-Rig Current Layer;
   `acestudio-cli rig show|auto|pose`). A rig is a tree of bones, the layers each bone moves, and
   two-bone IK chains, with joint limits and locks; every edit is one undo step. Auto-rig cuts a

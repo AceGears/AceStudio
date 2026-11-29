@@ -82,6 +82,10 @@ const char* kUsageText =
     "                                  In-betweens for pixel art: pixels move between the keys, never blend\n"
     "                                  (palette and binary alpha kept). Strip PNG + GIF + JSON; frames the\n"
     "                                  area check doubts are listed\n"
+    "  fx list                         Effects made by code (explosions, magic, weather ...), by category\n"
+    "  fx render <id|all> --out <folder> [--size 16-256] [--frames 4-120] [--fps 4-60] [--seed N]\n"
+    "          [--palette gold|fire|ice|magic|...] [--glow dither|soft|none]\n"
+    "                                  Generates the effect: strip PNG + GIF + frame data JSON\n"
     "  effect <sprite.png> --out <folder> [--effect auto|fire|water|sway|flag|smoke|pulse] [--style campfire|torch|furnace|raging|magic] [--frames 8]\n"
     "         [--ms 90] [--amount 1] [--seed 1]\n"
     "                                  Procedural looping effect (palette kept): strip PNG + GIF\n"
@@ -412,6 +416,7 @@ int main(int argc, char** argv) {
         if (cmd == "cycle") return acestudio::cli::cmdCycle(*args, out);
         if (cmd == "inbetween") return acestudio::cli::cmdInbetween(*args, out);
         if (cmd == "effect") return acestudio::cli::cmdEffect(*args, out);
+        if (cmd == "fx") return acestudio::cli::cmdFx(*args, out);
         if (cmd == "retarget") return acestudio::cli::cmdRetarget(*args, out);
         if (cmd == "motion") return acestudio::cli::cmdMotion(*args, out);
         if (cmd == "directions") return acestudio::cli::cmdDirections(*args, out);

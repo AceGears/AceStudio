@@ -297,6 +297,26 @@ Frames use only the sprite's own colours (the hurt flash is the exception). Ever
 checked for parts that vanish, jumps between frames and a loop that does not close. For
 **Wing flap**, set the **Wing line** just below the wings' root: everything above it folds.
 
+### Effect Generator (no AI)
+
+**Animation › Effect Generator…** makes pixel effects from code: no AI model and no sprite to
+start from. Pick one of 30 effects (explosions, fire, magic, ice, lightning, water, weather and
+nature, combat, pickups) and it plays in the preview.
+
+- **Size** (16 to 256 px, square): a bigger canvas has more detail and more particles, not
+  bigger pixels.
+- **Frames** and **Speed** set the length. Loops (flame, rain, portal ...) repeat seamlessly;
+  one-shots (explosion, slash ...) end on an almost empty frame.
+- **Colours**: the effect's own, or one of 15 six-colour ramps.
+- **Glow**: *Dithered* keeps every pixel fully opaque or fully clear; *Soft* adds see-through
+  pixels for engines that blend; *None* leaves it out.
+- **Seed**: the particle pattern. **New Variation** picks another; the same seed always gives
+  the same animation.
+
+**Open as Animation** opens the frames as a document with one tag, ready to edit or export.
+From the command line: `acestudio-cli fx list` and
+`acestudio-cli fx render explosion --out effects --palette ice`.
+
 ## 8. Assets
 
 The **Assets** menu:

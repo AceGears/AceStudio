@@ -24,6 +24,7 @@
 #include "AnimationDialogs.h"
 #include "MotionStudioPanel.h"
 #include "SpriteAnimateDialog.h"
+#include "PixelFxDialog.h"
 #include "pages/WorldBuilderPage.h"
 #include "ExportDialog.h"
 #include "assets/AssetDialogs.h"
@@ -687,6 +688,14 @@ void MainWindow::buildMenus() {
         }
         animateSprite(b.empty() ? img : img.copy(b), v->baseName(), wings);
     }))->setObjectName(QStringLiteral("anim.sprite"));
+    (anim->addAction(tr("&Effect Generator…"), this, [this] {
+        PixelFxDialog dlg([this](const std::vector<Image>& frames, const std::vector<int>& durations, const std::vector<AnimationTag>& tags,
+                                 const QString& n) {
+                              if (openAnimationAsDocument(frames, durations, n, tags)) showWorkspace(Workspace::Animation);
+                          },
+                          this);
+        dlg.exec();
+    }))->setObjectName(QStringLiteral("anim.effectGenerator"));
     (anim->addAction(tr("&Motion Studio (3D Motion)…"), this, [this] {
         if (!motionStudioTakeSprite()) return;
         // The first time it opens as a window of its own, sized for its two

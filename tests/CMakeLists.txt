@@ -30,6 +30,7 @@ add_executable(acestudio_core_tests
     test_ai_worker.cpp
     test_resource_profile.cpp
     test_effects.cpp
+    test_pixel_fx.cpp
     test_anim_router.cpp
     test_key_poses.cpp
     test_model_catalog.cpp

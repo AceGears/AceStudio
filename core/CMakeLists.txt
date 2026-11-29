@@ -8,6 +8,7 @@ add_library(acestudio_core STATIC
     src/AiJobPaths.cpp
     src/ResourceProfile.cpp
     src/Effects.cpp
+    src/PixelFx.cpp
     src/AnimRouter.cpp
     src/PixelRig.cpp
     src/Mocap.cpp

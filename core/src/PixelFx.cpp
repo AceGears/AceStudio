@@ -1,0 +1,991 @@
+#include "acestudio/core/PixelFx.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+
+namespace acestudio::pixelfx {
+
+namespace {
+
+constexpr double kPi = 3.14159265358979323846, kTau = 2 * kPi;
+
+using Ramp = std::array<Rgba8, 6>;   // dark to light
+
+constexpr Rgba8 hex(std::uint32_t v) {
+    return Rgba8{static_cast<std::uint8_t>(v >> 16), static_cast<std::uint8_t>(v >> 8), static_cast<std::uint8_t>(v), 255};
+}
+constexpr Rgba8 kWhite = hex(0xffffff);
+
+struct Pal {
+    const char* name;
+    Ramp ramp;
+};
+constexpr Pal kPals[] = {
+    {"gold", {hex(0x4a2a08), hex(0x8a4f0c), hex(0xc98a14), hex(0xf2b92e), hex(0xffe27a), hex(0xfff6cf)}},
+    {"fire", {hex(0x4a1410), hex(0x9c2a12), hex(0xd9521a), hex(0xf58a1f), hex(0xffc93c), hex(0xfff3a8)}},
+    {"ice", {hex(0x16305c), hex(0x2456a0), hex(0x3d8fd6), hex(0x76c5f0), hex(0xbfeaff), hex(0xf0fbff)}},
+    {"magic", {hex(0x2a1248), hex(0x55208a), hex(0x8a3fd0), hex(0xb872f0), hex(0xdcaeff), hex(0xf6e6ff)}},
+    {"pink", {hex(0x4a1038), hex(0x8f1c6a), hex(0xd235a2), hex(0xf268c6), hex(0xffa6e2), hex(0xffe0f5)}},
+    {"toxic", {hex(0x12301a), hex(0x1f5a24), hex(0x3b8f2c), hex(0x74c53a), hex(0xb8ec5e), hex(0xeaffb0)}},
+    {"heal", {hex(0x0f3a2e), hex(0x17694a), hex(0x25a468), hex(0x58d68a), hex(0xa4f2b6), hex(0xe6ffe8)}},
+    {"water", {hex(0x10244f), hex(0x1c4690), hex(0x2f76c8), hex(0x5aa9e8), hex(0xa3d8fa), hex(0xe8f7ff)}},
+    {"storm", {hex(0x1c1c50), hex(0x3a3aa0), hex(0x6a78e0), hex(0xa8bcff), hex(0xfff7a0), hex(0xffffff)}},
+    {"blood", {hex(0x2e0a10), hex(0x5c0f18), hex(0x98161e), hex(0xcc2a2a), hex(0xee6a5a), hex(0xffc0b0)}},
+    {"smoke", {hex(0x24222c), hex(0x3c3a46), hex(0x5a5866), hex(0x82808c), hex(0xb0aeb8), hex(0xdedce4)}},
+    {"dust", {hex(0x4a3a2a), hex(0x6e5840), hex(0x937a5a), hex(0xb89e7a), hex(0xd8c4a0), hex(0xf2e6cc)}},
+    {"steel", {hex(0x2a3040), hex(0x4a5670), hex(0x7888a4), hex(0xa8b8d0), hex(0xd8e4f2), hex(0xffffff)}},
+    {"autumn", {hex(0x4a1c10), hex(0x8a3414), hex(0xc25a18), hex(0xe48a24), hex(0xf2b648), hex(0xfbe08a)}},
+    {"snow", {hex(0x5a6a8c), hex(0x8496b8), hex(0xaabcd8), hex(0xcad8ec), hex(0xe6eef8), hex(0xffffff)}},
+};
+
+const Ramp* rampByName(std::string_view n) {
+    for (const Pal& p : kPals)
+        if (n == p.name) return &p.ramp;
+    return nullptr;
+}
+
+double clamp01(double v) { return std::clamp(v, 0.0, 1.0); }
+double lerp(double a, double b, double k) { return a + (b - a) * k; }
+double fract(double v) { return v - std::floor(v); }
+double smooth(double a, double b, double x) {
+    const double k = clamp01((x - a) / (b - a));
+    return k * k * (3 - 2 * k);
+}
+double easeOut(double x) {
+    const double k = 1 - clamp01(x);
+    return 1 - k * k * k;
+}
+Rgba8 at(const Ramp& r, double k) { return r[static_cast<std::size_t>(std::clamp(static_cast<int>(k * 6), 0, 5))]; }
+
+// A repeatable random number in [0, 1) for particle `i`, stream `salt`.
+double hash01(unsigned i, unsigned salt, unsigned seed) {
+    std::uint32_t h = i * 0x9E3779B1u ^ (salt + 0x7F4A7C15u) * 0x85EBCA6Bu ^ seed * 0xC2B2AE35u;
+    h ^= h >> 16;
+    h *= 0x7FEB352Du;
+    h ^= h >> 15;
+    h *= 0x846CA68Bu;
+    h ^= h >> 16;
+    return (h >> 8) / 16777216.0;
+}
+
+constexpr int kBayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+
+// Draws in unit coordinates: the canvas spans -1..1 both ways, y up.
+class Painter {
+public:
+    explicit Painter(int size)
+        : m_n(size), m_r(size / 2.0), m_img(size, size), m_glow(static_cast<std::size_t>(size * size), 0.0f),
+          m_glowBest(static_cast<std::size_t>(size * size), 0.0f), m_glowColour(static_cast<std::size_t>(size * size)) {}
+
+    int size() const { return m_n; }
+    double unit() const { return 1.0 / m_r; }   // one pixel
+    int px(double x) const { return static_cast<int>(std::floor(m_r + x * m_r)); }
+    int py(double y) const { return static_cast<int>(std::floor(m_r - y * m_r)); }
+    double ux(int X) const { return (X + 0.5 - m_r) / m_r; }
+    double uy(int Y) const { return (m_r - Y - 0.5) / m_r; }
+
+    // A pixel fades by dropping out in an ordered pattern, never by alpha.
+    static bool pass(int X, int Y, double a) {
+        if (a >= 1) return true;
+        if (a <= 0) return false;
+        return a > (kBayer[Y & 3][X & 3] + 0.5) / 16.0;
+    }
+    void put(int X, int Y, Rgba8 c, double a = 1) {
+        if (X < 0 || Y < 0 || X >= m_n || Y >= m_n || !pass(X, Y, a)) return;
+        m_img.setPixel(X, Y, c);
+    }
+    void dot(double x, double y, Rgba8 c, double a = 1) { put(px(x), py(y), c, a); }
+    // A sparkle: a centre and four arms.
+    void plus(double x, double y, Rgba8 centre, Rgba8 arms, double a = 1, int arm = 1) {
+        const int X = px(x), Y = py(y);
+        for (int k = arm; k >= 1; --k) {
+            put(X - k, Y, arms, a);
+            put(X + k, Y, arms, a);
+            put(X, Y - k, arms, a);
+            put(X, Y + k, arms, a);
+        }
+        put(X, Y, centre, a);
+    }
+    // A line from the tail (x0, y0) to the head (x1, y1): colour and
+    // strength run along it.
+    void streak(double x0, double y0, double x1, double y1, const Ramp& r, double k0, double k1, double a0 = 1, double a1 = 1) {
+        int X0 = px(x0), Y0 = py(y0);
+        const int X1 = px(x1), Y1 = py(y1);
+        const int dx = std::abs(X1 - X0), dy = -std::abs(Y1 - Y0), sx = X0 < X1 ? 1 : -1, sy = Y0 < Y1 ? 1 : -1;
+        const int steps = std::max(dx, -dy);
+        if (steps > 4 * m_n) return;
+        int err = dx + dy;
+        for (int i = 0;; ++i) {
+            const double k = steps ? static_cast<double>(i) / steps : 1.0;
+            put(X0, Y0, at(r, lerp(k0, k1, k)), lerp(a0, a1, k));
+            if (X0 == X1 && Y0 == Y1) break;
+            const int e2 = 2 * err;
+            if (e2 >= dy) { err += dy; X0 += sx; }
+            if (e2 <= dx) { err += dx; Y0 += sy; }
+        }
+    }
+    void line(double x0, double y0, double x1, double y1, Rgba8 c, double a = 1) {
+        const Ramp r{c, c, c, c, c, c};
+        streak(x0, y0, x1, y1, r, 0, 0, a, a);
+    }
+    // Calls f(X, Y, x, y) for every pixel in the unit box.
+    template <class F> void each(double x0, double y0, double x1, double y1, F f) {
+        const int X0 = std::max(0, px(std::min(x0, x1)) - 1), X1 = std::min(m_n - 1, px(std::max(x0, x1)) + 1);
+        const int Y0 = std::max(0, py(std::max(y0, y1)) - 1), Y1 = std::min(m_n - 1, py(std::min(y0, y1)) + 1);
+        for (int Y = Y0; Y <= Y1; ++Y)
+            for (int X = X0; X <= X1; ++X) f(X, Y, ux(X), uy(Y));
+    }
+    // A filled ellipse (rx = ry: a disc). Radii below a pixel still draw one.
+    void disc(double x, double y, double rx, double ry, Rgba8 c, double a = 1) {
+        if (rx * m_r < 0.75 || ry * m_r < 0.75) {
+            dot(x, y, c, a);
+            return;
+        }
+        each(x - rx, y - ry, x + rx, y + ry, [&](int X, int Y, double u, double v) {
+            const double dx = (u - x) / rx, dy = (v - y) / ry;
+            if (dx * dx + dy * dy <= 1.0) put(X, Y, c, a);
+        });
+    }
+    void disc(double x, double y, double r, Rgba8 c, double a = 1) { disc(x, y, r, r, c, a); }
+    // An elliptical ring of thickness th (in units, at least a pixel).
+    void ring(double x, double y, double rx, double ry, double th, Rgba8 c, double a = 1) {
+        if (rx <= 0 || ry <= 0) return;
+        th = std::max(th, 1.3 * unit());
+        const double ix = std::max(1e-6, rx - th), iy = std::max(1e-6, ry - th * ry / rx);
+        each(x - rx, y - ry, x + rx, y + ry, [&](int X, int Y, double u, double v) {
+            const double ox = (u - x) / rx, oy = (v - y) / ry, jx = (u - x) / ix, jy = (v - y) / iy;
+            if (ox * ox + oy * oy <= 1.0 && jx * jx + jy * jy > 1.0) put(X, Y, c, a);
+        });
+    }
+    // Light around a point: resolved after the pixels are drawn.
+    void glow(double x, double y, double r, Rgba8 c, double strength) {
+        if (strength <= 0 || r <= 0) return;
+        each(x - r, y - r, x + r, y + r, [&](int X, int Y, double u, double v) {
+            const double d = std::hypot(u - x, v - y) / r;
+            if (d >= 1) return;
+            const float g = static_cast<float>((1 - d) * (1 - d) * strength);
+            const std::size_t i = static_cast<std::size_t>(Y * m_n + X);
+            m_glow[i] += g;
+            if (g > m_glowBest[i]) {   // the strongest light gives the colour: no mixing, no new colours
+                m_glowBest[i] = g;
+                m_glowColour[i] = c;
+            }
+        });
+    }
+
+    Image finish(Glow mode) {
+        if (mode == Glow::None) return m_img;
+        for (int Y = 0; Y < m_n; ++Y)
+            for (int X = 0; X < m_n; ++X) {
+                const std::size_t i = static_cast<std::size_t>(Y * m_n + X);
+                const float g = m_glow[i];
+                if (g <= 0.02f || m_img.pixel(X, Y).a) continue;
+                const Rgba8 c = m_glowColour[i];
+                if (mode == Glow::Dither) {
+                    // Sparse light: at most a quarter of the pixels, thinning
+                    // outwards, so it reads as a haze and not as a grid.
+                    if (pass(X, Y, std::min(0.27, static_cast<double>(g) * 0.3))) m_img.setPixel(X, Y, c);
+                } else {
+                    m_img.setPixel(X, Y, Rgba8{c.r, c.g, c.b, static_cast<std::uint8_t>(std::min(1.0f, g) * 170.0f)});
+                }
+            }
+        return m_img;
+    }
+
+private:
+    int m_n;
+    double m_r;
+    Image m_img;
+    std::vector<float> m_glow, m_glowBest;
+    std::vector<Rgba8> m_glowColour;
+};
+
+struct Ctx {
+    Ramp A, B, S;        // main colours, accent, smoke
+    unsigned seed = 1;
+    int size = 64;
+    int frame = 0, frames = 1;
+    double n(int i, int salt) const { return hash01(static_cast<unsigned>(i), static_cast<unsigned>(salt), seed); }
+    // More pixels, more particles.
+    int count(int base) const { return std::max(3, static_cast<int>(std::lround(base * size / 64.0))); }
+};
+
+// A cloud of lumps shaded in three tones, lit from the upper left.
+struct Lump {
+    double x, y, r;
+};
+void cloud(Painter& p, const std::vector<Lump>& lumps, Rgba8 dark, Rgba8 mid, Rgba8 light, double a = 1, bool core = true) {
+    for (const Lump& l : lumps) p.disc(l.x, l.y, l.r, dark, a);
+    for (const Lump& l : lumps) p.disc(l.x - l.r * 0.12, l.y + l.r * 0.14, l.r * 0.72, mid, a);
+    if (core)
+        for (const Lump& l : lumps) p.disc(l.x - l.r * 0.22, l.y + l.r * 0.26, l.r * 0.4, light, a);
+}
+
+// Sparks thrown out from a point: fast at first, slowing, sinking, each
+// with a trail; they fade by dropping pixels.
+void shell(Painter& p, const Ctx& o, double u, double cx, double cy, int count, int salt, double s0, double s1, const Ramp& r,
+           double gravity = 0.35, double trail = 0.1, double arc0 = 0, double arc1 = kTau, bool sparkle = true) {
+    if (u <= 0 || u >= 1) return;
+    auto place = [&](int i, double v, double& x, double& y) {
+        const double ang = lerp(arc0, arc1, (i + o.n(i, salt)) / count);
+        const double spd = lerp(s0, s1, o.n(i, salt + 1));
+        const double d = spd * (1 - std::exp(-4 * v)) / (1 - std::exp(-4.0));
+        x = cx + std::cos(ang) * d;
+        y = cy + std::sin(ang) * d - gravity * v * v;
+    };
+    for (int i = 0; i < count; ++i) {
+        const double life = 0.7 + 0.3 * o.n(i, salt + 2);
+        if (u >= life) continue;
+        const double k = u / life;
+        double x1, y1, x0, y0;
+        place(i, u, x1, y1);
+        place(i, std::max(0.0, u - trail * (1 - 0.6 * k)), x0, y0);
+        const double a = 1 - smooth(0.55, 1.0, k);
+        p.streak(x0, y0, x1, y1, r, lerp(0.4, 0.1, k), lerp(1.0, 0.45, k), a * 0.3, a);
+        if (sparkle && k < 0.45 && o.n(i, salt + 3) > 0.7) p.plus(x1, y1, kWhite, at(r, 0.95), a);
+        else if (k < 0.6) p.dot(x1, y1, kWhite, a);
+    }
+}
+
+using Fn = void (*)(Painter&, double, const Ctx&);
+
+// ---- Explosions ------------------------------------------------------------
+
+void fireworkBurst(Painter& p, double t, const Ctx& o) {
+    const double tb = 0.2;
+    if (t < tb) {   // the rocket climbs
+        const double u = t / tb, y = lerp(-0.95, 0.12, easeOut(u));
+        p.streak(0.02 * std::sin(u * 9), y - 0.22 * (1 - u * 0.5), 0, y, o.A, 0.2, 0.9, 0.4, 1);
+        p.dot(0, y, kWhite);
+        p.glow(0, y, 0.2, o.A[2], 0.6);
+        return;
+    }
+    const double u = (t - tb) / (1 - tb), cy = 0.12;
+    p.glow(0, cy, 0.95, o.B[1], 1.1 * (1 - u) * (1 - u));
+    shell(p, o, u, 0, cy, o.count(46), 10, 0.6, 0.95, o.A, 0.34, 0.3);
+    shell(p, o, u, 0, cy, o.count(24), 20, 0.25, 0.62, o.B, 0.3, 0.24);
+    if (u < 0.1) {   // white only on the burst itself
+        p.disc(0, cy, 0.05 + 0.9 * u, kWhite);
+        p.plus(0, cy, kWhite, kWhite, 1, static_cast<int>(std::lround(14 * (1 - u * 6) * o.size / 96.0)));
+        p.glow(0, cy, 0.5, o.A[4], 1.5);
+    }
+}
+
+void explosion(Painter& p, double t, const Ctx& o) {
+    const double cy = -0.15;
+    p.ring(0, -0.6, 1.05 * easeOut(t * 1.4), 0.3 * easeOut(t * 1.4), 0.05 * (1 - t), o.S[4], 0.8 * (1 - smooth(0.2, 0.7, t)));
+    std::vector<Lump> lumps;
+    const double grow = smooth(0, 0.14, t), shrink = 1 - 0.5 * smooth(0.45, 1, t);
+    for (int i = 0; i < 8; ++i) {
+        const double ang = kTau * (i + o.n(i, 1)) / 8, far = 0.4 * easeOut(t * 1.6) * (0.35 + 0.65 * o.n(i, 2));
+        lumps.push_back({std::cos(ang) * far, cy + std::sin(ang) * far * 0.8 + 0.3 * t, (0.2 + 0.14 * o.n(i, 3)) * grow * shrink});
+    }
+    lumps.push_back({0, cy + 0.3 * t, 0.3 * grow * shrink});
+    const double heat = 1 - smooth(0.05, 0.6, t), a = 1 - smooth(0.6, 0.98, t);
+    if (heat > 0.25) cloud(p, lumps, at(o.A, heat * 0.75 - 0.15), at(o.A, heat * 0.9 + 0.05), at(o.A, heat + 0.2), a);
+    else cloud(p, lumps, o.S[1], o.S[2], heat > 0.08 ? o.A[2] : o.S[3], a, t < 0.8);
+    shell(p, o, t * 1.5, 0, cy, o.count(26), 30, 0.6, 1.1, o.A, 0.5, 0.14, 0, kTau, false);
+    p.glow(0, cy, 1.0, o.A[2], 1.4 * (1 - smooth(0, 0.5, t)));
+    if (t < 0.09) {
+        p.disc(0, cy, 0.2 + 3.5 * t, kWhite);
+        p.plus(0, cy, kWhite, kWhite, 1, static_cast<int>(std::lround(22 * o.size / 64.0)));
+    }
+}
+
+void shockwave(Painter& p, double t, const Ctx& o) {
+    for (int k = 0; k < 2; ++k) {
+        const double u = clamp01((t - 0.12 * k) / (1 - 0.12 * k));
+        if (u <= 0) continue;
+        const double r = 0.96 * easeOut(u), a = 1 - smooth(0.35, 1, u);
+        p.ring(0, -0.25, r, r * 0.38, 0.13 * (1 - u) + 0.02, at(o.A, 0.45 - 0.2 * k), a * 0.8);
+        p.ring(0, -0.25, r, r * 0.38, 0.03, k ? o.A[4] : kWhite, a);
+    }
+    const int n = o.count(18);
+    for (int i = 0; i < n; ++i) {   // grit thrown off the front
+        const double ang = kTau * (i + o.n(i, 1)) / n, r = 0.9 * easeOut(t) * (0.8 + 0.3 * o.n(i, 2));
+        p.dot(std::cos(ang) * r, -0.25 + std::sin(ang) * r * 0.38 + 0.25 * std::sin(kPi * t) * o.n(i, 3), o.A[3], 1 - smooth(0.4, 0.9, t));
+    }
+    p.glow(0, -0.25, 0.5, o.A[2], 1 - smooth(0, 0.4, t));
+}
+
+void smokePuff(Painter& p, double t, const Ctx& o) {
+    std::vector<Lump> lumps;
+    for (int i = 0; i < 6; ++i) {
+        const double ang = kTau * (i + o.n(i, 1)) / 6, far = (0.12 + 0.3 * easeOut(t)) * (0.4 + 0.6 * o.n(i, 2));
+        lumps.push_back({std::cos(ang) * far, -0.35 + std::sin(ang) * far * 0.6 + 0.55 * t * (0.6 + 0.4 * o.n(i, 4)),
+                         (0.16 + 0.12 * o.n(i, 3)) * (0.5 + 0.7 * easeOut(t * 2)) * (1 - 0.45 * smooth(0.5, 1, t))});
+    }
+    cloud(p, lumps, o.A[1], o.A[3], o.A[4], 1 - smooth(0.35, 0.97, t), t < 0.7);
+}
+
+void dustLanding(Painter& p, double t, const Ctx& o) {
+    for (int side = -1; side <= 1; side += 2) {
+        std::vector<Lump> lumps;
+        for (int i = 0; i < 4; ++i) {
+            const int id = i + (side > 0 ? 10 : 0);
+            const double far = 0.12 + (0.25 + 0.5 * o.n(id, 1)) * easeOut(t);
+            lumps.push_back({side * far, -0.62 + 0.22 * t * o.n(id, 2) + 0.05 * i,
+                             (0.09 + 0.07 * o.n(id, 3)) * (0.6 + 0.6 * easeOut(t * 2)) * (1 - 0.5 * smooth(0.5, 1, t))});
+        }
+        cloud(p, lumps, o.A[2], o.A[4], o.A[5], 1 - smooth(0.3, 0.95, t), t < 0.5);
+    }
+}
+
+// ---- Fire --------------------------------------------------------------------
+
+// Hot blobs rising and shrinking; drawn dark to light so the body is one
+// shape with a bright core.
+void flameBody(Painter& p, double t, const Ctx& o, int count, double baseY, double width, double height, double a = 1,
+               double taper = 1.15) {
+    struct Blob {
+        double x, y, r, u;
+    };
+    std::vector<Blob> blobs;
+    for (int i = 0; i < count; ++i) {
+        const double u = fract(t * (1 + static_cast<int>(o.n(i, 1) * 2)) + o.n(i, 2));
+        const double x0 = (o.n(i, 3) - 0.5) * width, reach = 0.55 + 0.45 * o.n(i, 4);
+        blobs.push_back({x0 * std::pow(1 - u, 1.1) + 0.08 * width * 2 * std::sin(kTau * (u * 1.3 + o.n(i, 5))) * u,
+                         baseY + height * reach * std::pow(u, 0.85), (0.34 * width + 0.02) * std::pow(1 - u, taper) + 0.012, u});
+    }
+    // The bed the flames stand on: one solid shape, no gaps between tongues.
+    p.disc(0, baseY + 0.1 * width, 0.56 * width, 0.3 * width, at(o.A, 0.36), a);
+    p.disc(0, baseY + 0.1 * width, 0.42 * width, 0.2 * width, at(o.A, 0.62), a);
+    for (const Blob& b : blobs) p.disc(b.x, b.y, b.r, at(o.A, 0.36 - 0.3 * b.u), a);
+    for (const Blob& b : blobs)
+        if (b.u < 0.8) p.disc(b.x, b.y - b.r * 0.15, b.r * 0.68, at(o.A, 0.62 - 0.3 * b.u), a);
+    for (const Blob& b : blobs)
+        if (b.u < 0.5) p.disc(b.x, b.y - b.r * 0.25, b.r * 0.4, at(o.A, 0.9 - 0.3 * b.u), a);
+    for (const Blob& b : blobs)
+        if (b.u < 0.22 && a >= 1) p.disc(b.x, b.y - b.r * 0.3, b.r * 0.2, kWhite);   // the white heart goes first
+}
+
+void risingSparks(Painter& p, double t, const Ctx& o, int count, int salt, double baseY, double top, double width, const Ramp& r) {
+    for (int i = 0; i < count; ++i) {
+        const double u = fract(t * (1 + static_cast<int>(o.n(i, salt) * 2)) + o.n(i, salt + 1));
+        const double x = (o.n(i, salt + 2) - 0.5) * width + 0.07 * std::sin(kTau * (u * 2 + o.n(i, salt + 3)));
+        const double y = lerp(baseY, top, u), a = smooth(0, 0.08, u) * (1 - smooth(0.6, 1, u));
+        if (u < 0.3 && o.n(i, salt + 4) > 0.7) p.plus(x, y, kWhite, at(r, 0.8), a);
+        else p.dot(x, y, at(r, 1.0 - 0.75 * u), a);
+    }
+}
+
+void flame(Painter& p, double t, const Ctx& o) {
+    p.glow(0, -0.45, 0.85, o.A[1], 0.75 + 0.15 * std::sin(kTau * t * 2));
+    flameBody(p, t, o, o.count(44), -0.78, 0.62, 1.45);
+    risingSparks(p, t, o, o.count(7), 40, -0.2, 0.98, 0.8, o.A);
+}
+
+void embers(Painter& p, double t, const Ctx& o) { risingSparks(p, t, o, o.count(24), 1, -1.0, 1.02, 1.7, o.A); }
+
+void firePillar(Painter& p, double t, const Ctx& o) {
+    const double up = easeOut(t * 3.2), w = 0.2 + 0.36 * std::pow(std::sin(kPi * clamp01(t * 1.08)), 0.6);
+    const double a = 1 - smooth(0.72, 0.98, t);
+    p.ring(0, -0.8, 0.75 * easeOut(t * 2), 0.2 * easeOut(t * 2), 0.04, o.A[3], 1 - smooth(0.2, 0.7, t));
+    p.glow(0, -0.5, 0.8, o.A[1], a * 0.8);
+    flameBody(p, t * 3, o, o.count(110), -0.82, w, 1.8 * up, a, 0.45);
+    shell(p, o, t * 1.3, 0, -0.75, o.count(14), 60, 0.5, 1.0, o.A, 0.6, 0.12, kPi * 0.2, kPi * 0.8, false);
+}
+
+// ---- Magic -------------------------------------------------------------------
+
+void magicBurst(Painter& p, double t, const Ctx& o) {
+    const double r = 0.88 * easeOut(t), a = 1 - smooth(0.4, 1, t);
+    p.glow(0, 0, 0.9, o.A[1], 1.2 * (1 - t));
+    p.ring(0, 0, r, r, 0.1 * (1 - t) + 0.02, o.A[2], a * 0.7);
+    p.ring(0, 0, r, r, 0.03, o.A[4], a);
+    const int n = o.count(22);
+    for (int i = 0; i < n; ++i) {
+        const double ang = kTau * (i + o.n(i, 1)) / n, d = (0.25 + 0.6 * o.n(i, 2)) * easeOut(t * 1.2);
+        const bool lit = ((o.frame + i) & 1) != 0;
+        const double x = std::cos(ang) * d, y = std::sin(ang) * d;
+        if (lit && t < 0.75) p.plus(x, y, kWhite, o.A[4], a);
+        else p.dot(x, y, o.A[4], a);
+    }
+    if (t < 0.15) p.plus(0, 0, kWhite, kWhite, 1, static_cast<int>(std::lround(lerp(6, 2, t / 0.15) * o.size / 64.0)));
+    if (t < 0.25) p.disc(0, 0, 0.16 * (1 - t / 0.25), kWhite);
+}
+
+void healAura(Painter& p, double t, const Ctx& o) {
+    const double pulse = 0.5 + 0.5 * std::sin(kTau * t);
+    p.glow(0, -0.7, 0.75, o.A[1], 0.6 + 0.3 * pulse);
+    p.ring(0, -0.7, 0.72, 0.2, 0.05, at(o.A, 0.4 + 0.3 * pulse), 0.9);
+    p.ring(0, -0.7, 0.5, 0.14, 0.03, at(o.A, 0.6 + 0.3 * (1 - pulse)), 0.6);
+    const int n = o.count(11);
+    for (int i = 0; i < n; ++i) {
+        const double u = fract(t + o.n(i, 1)), x = (o.n(i, 2) - 0.5) * 1.15 + 0.04 * std::sin(kTau * (u + o.n(i, 3)));
+        const double y = -0.7 + 1.5 * u, a = smooth(0, 0.1, u) * (1 - smooth(0.6, 1, u));
+        p.streak(x, y - 0.14, x, y, o.A, 0.1, 0.5, 0, a * 0.6);
+        if (u < 0.65) p.plus(x, y, kWhite, at(o.A, 0.8), a);
+        else p.dot(x, y, o.A[4], a);
+    }
+}
+
+void portal(Painter& p, double t, const Ctx& o) {
+    const double rx = 0.52, ry = 0.84, pulse = 0.5 + 0.5 * std::sin(kTau * t);
+    p.glow(0, 0, 1.0, o.A[1], 0.9 + 0.2 * pulse);
+    p.disc(0, 0, rx, ry, o.A[0]);
+    p.disc(0, 0, rx * 0.72, ry * 0.72, o.A[1], 0.5);
+    const int n = o.count(46);
+    for (int i = 0; i < n; ++i) {   // matter spiralling in
+        const double u = fract(t + o.n(i, 1)), turn = o.n(i, 2) * kTau;
+        auto at2 = [&](double v, double& x, double& y) {
+            const double rad = std::pow(1 - v, 0.8), ang = turn + 5.5 * v;
+            x = std::cos(ang) * rad * rx * 0.95;
+            y = std::sin(ang) * rad * ry * 0.95;
+        };
+        double x0, y0, x1, y1;
+        at2(std::max(0.0, u - 0.07), x0, y0);
+        at2(u, x1, y1);
+        p.streak(x0, y0, x1, y1, o.A, 0.25 + 0.3 * u, 0.45 + 0.55 * u, 0.4, smooth(0, 0.1, u));
+    }
+    p.ring(0, 0, rx, ry, 0.07, o.A[2]);
+    p.ring(0, 0, rx, ry, 0.03, at(o.A, 0.7 + 0.25 * pulse));
+    for (int i = 0; i < 3; ++i) {   // lights running round the rim
+        const double ang = kTau * (t + i / 3.0);
+        p.plus(std::cos(ang) * rx * 0.97, std::sin(ang) * ry * 0.97, kWhite, o.A[5]);
+    }
+    p.disc(0, 0, 0.06 + 0.02 * pulse, 0.1 + 0.03 * pulse, kWhite);
+}
+
+void chargeUp(Painter& p, double t, const Ctx& o) {
+    const double build = smooth(0, 0.78, t);
+    p.glow(0, 0, 0.3 + 0.6 * build, o.A[1], (0.5 + 0.9 * build) * (1 - smooth(0.8, 0.98, t)));
+    const int n = o.count(40);
+    for (int i = 0; i < n; ++i) {   // motes pulled to the centre
+        const double start = o.n(i, 1) * 0.52, u = (t - start) / 0.26;
+        if (u <= 0 || u >= 1) continue;
+        const double ang = o.n(i, 2) * kTau, r1 = 0.95 * std::pow(1 - u, 1.4), r0 = 0.95 * std::pow(1 - std::max(0.0, u - 0.18), 1.4);
+        p.streak(std::cos(ang) * r0, std::sin(ang) * r0, std::cos(ang) * r1, std::sin(ang) * r1, o.A, 0.3, 0.95, 0.3, 1);
+    }
+    if (t < 0.78) {
+        const double r = 0.05 + 0.2 * build + 0.02 * std::sin(t * 40);
+        p.disc(0, 0, r, o.A[3]);
+        p.disc(0, 0, r * 0.7, o.A[5]);
+        p.disc(0, 0, r * 0.4, kWhite);
+    } else {   // release
+        const double u = (t - 0.78) / 0.22;
+        p.ring(0, 0, 0.3 + 0.65 * easeOut(u), 0.3 + 0.65 * easeOut(u), 0.07 * (1 - u), u < 0.4 ? kWhite : o.A[4], 1 - smooth(0.3, 0.95, u));
+        if (u < 0.5) p.plus(0, 0, kWhite, kWhite, 1, static_cast<int>(std::lround(12 * (1 - u * 2) * o.size / 64.0)));
+        if (u < 0.3) p.disc(0, 0, 0.3 * (1 - u / 0.3), kWhite);
+    }
+}
+
+void levelUp(Painter& p, double t, const Ctx& o) {
+    const double w = 0.42 * std::pow(std::sin(kPi * clamp01(t * 1.05)), 0.5), a = 1 - smooth(0.7, 0.98, t);
+    p.glow(0, -0.5, 0.8, o.A[1], a * 0.8);
+    p.each(-w, -0.8, w, 1, [&](int X, int Y, double u, double v) {   // the column of light
+        if (std::abs(u) > w || v < -0.8) return;
+        const double k = 1 - std::abs(u) / w, rise = fract(v * 1.5 - t * 3);
+        const double edge = a < 1 ? a : 1.0;
+        if (k > 0.72) p.put(X, Y, a < 1 ? o.A[4] : kWhite, edge);
+        else if (k > 0.45) p.put(X, Y, at(o.A, 0.6 + 0.4 * rise), edge);
+        else p.put(X, Y, at(o.A, 0.3 + 0.5 * k), a * (0.2 + 1.3 * k + 0.2 * rise));
+    });
+    const double r = 0.9 * easeOut(t * 1.6);
+    p.ring(0, -0.8, r, r * 0.26, 0.05, o.A[4], 1 - smooth(0.3, 0.8, t));
+    const int n = o.count(16);
+    for (int i = 0; i < n; ++i) {
+        const double u = clamp01(t * 1.3 - o.n(i, 1) * 0.3), x = (o.n(i, 2) - 0.5) * 1.5, y = -0.8 + 1.75 * easeOut(u) * (0.4 + 0.6 * o.n(i, 3));
+        if (u <= 0) continue;
+        if (((o.frame + i) & 1) != 0) p.plus(x, y, kWhite, o.A[4], a);
+        else p.dot(x, y, o.A[5], a);
+    }
+}
+
+void teleport(Painter& p, double t, const Ctx& o) {
+    const double w = 0.34 * std::pow(1 - t, 0.7), a = 1 - smooth(0.85, 1, t);
+    p.glow(0, 0, 0.9, o.A[1], 1 - t);
+    p.each(-w, -0.9, w, 1, [&](int X, int Y, double u, double) {
+        if (std::abs(u) > w) return;
+        const double k = 1 - std::abs(u) / std::max(w, 1e-6);
+        p.put(X, Y, k > 0.55 ? kWhite : at(o.A, 0.35 + 0.8 * k), a * (0.45 + 0.6 * k));
+    });
+    if (w < 1.5 * p.unit()) p.line(0, -0.9, 0, 1, kWhite, a);
+    for (int i = 0; i < 3; ++i) {   // rings sliding up the beam
+        const double v = fract(t * 2 + i / 3.0), y = -0.85 + 1.8 * v;
+        p.ring(0, y, w + 0.2, 0.07, 0.035, o.A[4], a * (1 - v) * 0.95);
+    }
+    const int n = o.count(14);
+    for (int i = 0; i < n; ++i) {
+        const double u = fract(t * 2 + o.n(i, 1));
+        p.dot((o.n(i, 2) - 0.5) * (w * 2 + 0.5), -0.9 + 1.9 * u, o.A[5], a * (1 - u));
+    }
+}
+
+void shield(Painter& p, double t, const Ctx& o) {
+    const double r = 0.82, band = lerp(-1.1, 1.1, t);
+    p.glow(0, 0, 1.0, o.A[1], 0.55);
+    p.each(-r, -r, r, r, [&](int X, int Y, double u, double v) {
+        const double d = std::hypot(u, v) / r;
+        if (d > 1) return;
+        const double sweep = 1 - clamp01(std::abs(v - band - u * 0.35) / 0.16);   // a sheen crossing the bubble
+        p.put(X, Y, o.A[2], 0.1 + 0.25 * d * d);
+        if (sweep > 0) p.put(X, Y, at(o.A, 0.55 + 0.4 * sweep), sweep * (0.25 + 0.6 * d));
+    });
+    p.ring(0, 0, r, r, 0.045, o.A[3]);
+    p.ring(0, 0, r, r, 0.02, o.A[4]);
+    for (int i = -3; i <= 3; ++i) {   // highlight on the upper left
+        const double ang = kPi * 0.75 + i * 0.07;
+        p.dot(std::cos(ang) * r * 0.86, std::sin(ang) * r * 0.86, kWhite);
+    }
+    for (int i = 0; i < 2; ++i) {
+        const double ang = kTau * (t + i * 0.5);
+        p.plus(std::cos(ang) * r * 0.985, std::sin(ang) * r * 0.985, kWhite, o.A[5]);
+    }
+}
+
+// ---- Ice ---------------------------------------------------------------------
+
+void iceShatter(Painter& p, double t, const Ctx& o) {
+    p.glow(0, 0, 0.8, o.A[2], 1.2 * (1 - smooth(0, 0.5, t)));
+    const int n = o.count(15);
+    for (int i = 0; i < n; ++i) {   // shards tumbling out and down
+        const double ang = kTau * (i + o.n(i, 1)) / n, spd = 0.45 + 0.5 * o.n(i, 2), d = spd * easeOut(t);
+        const double x = std::cos(ang) * d, y = std::sin(ang) * d - 0.75 * t * t;
+        const double spin = o.n(i, 3) * kTau + t * (6 + 8 * o.n(i, 4)), len = (0.06 + 0.1 * o.n(i, 5)) * (1 - 0.3 * t);
+        const double a = 1 - smooth(0.6, 0.98, t), hx = std::cos(spin) * len, hy = std::sin(spin) * len;
+        p.streak(x - hx, y - hy, x + hx, y + hy, o.A, 0.4, 1.0, a, a);
+        p.streak(x - hx, y - hy - p.unit(), x + hx * 0.4, y + hy * 0.4 - p.unit(), o.A, 0.3, 0.6, a, a);
+        p.dot(x + hx, y + hy, kWhite, a);
+    }
+    shell(p, o, t * 1.3, 0, 0, o.count(18), 50, 0.3, 0.9, o.A, 0.6, 0.05, 0, kTau, true);
+    if (t < 0.12) {
+        p.disc(0, 0, 0.1 + 1.6 * t, kWhite);
+        p.plus(0, 0, kWhite, kWhite, 1, static_cast<int>(std::lround(8 * o.size / 64.0)));
+    }
+}
+
+void frostNova(Painter& p, double t, const Ctx& o) {
+    const double r = 0.95 * easeOut(t), sq = 0.4, cy = -0.2, a = 1 - smooth(0.55, 0.98, t);
+    p.glow(0, cy, 0.9, o.A[1], 1 - t);
+    p.ring(0, cy, r, r * sq, 0.16 * (1 - t) + 0.02, o.A[2], a * 0.6);
+    p.ring(0, cy, r, r * sq, 0.035, o.A[5], a);
+    const int n = o.count(18);
+    for (int i = 0; i < n; ++i) {   // crystals standing on the front
+        const double ang = kTau * (i + 0.5 * o.n(i, 1)) / n, x = std::cos(ang) * r, y = cy + std::sin(ang) * r * sq;
+        const double h = (0.1 + 0.22 * o.n(i, 2)) * std::sin(kPi * clamp01(t * 1.1));
+        p.streak(x, y, x + std::cos(ang) * 0.04, y + h, o.A, 0.45, 1.0, a, a);
+        p.dot(x + std::cos(ang) * 0.04, y + h, kWhite, a);
+    }
+    const int m = o.count(26);
+    for (int i = 0; i < m; ++i) {   // frost left on the ground
+        const double rr = o.n(i, 3) * r * 0.9, ang = o.n(i, 4) * kTau;
+        p.dot(std::cos(ang) * rr, cy + std::sin(ang) * rr * sq, o.A[4], a * 0.8);
+    }
+}
+
+// ---- Lightning ---------------------------------------------------------------
+
+// A jagged path between two points; `variant` re-rolls the shape.
+void bolt(Painter& p, const Ctx& o, double x0, double y0, double x1, double y1, int variant, double jag, Rgba8 halo, Rgba8 core,
+          double a = 1, double until = 1) {
+    const int segs = std::max(4, static_cast<int>(std::hypot(x1 - x0, y1 - y0) * o.size / 9));
+    const double nx = -(y1 - y0), ny = x1 - x0, len = std::max(1e-6, std::hypot(nx, ny));
+    double px = x0, py = y0;
+    for (int k = 1; k <= segs; ++k) {
+        const double f = static_cast<double>(k) / segs;
+        if (f > until) break;
+        const double off = k == segs ? 0 : (o.n(k, 100 + variant) - 0.5) * 2 * jag * std::sin(kPi * f * 0.9 + 0.15);
+        const double qx = lerp(x0, x1, f) + nx / len * off, qy = lerp(y0, y1, f) + ny / len * off;
+        const double u = p.unit();
+        p.line(px - u, py, qx - u, qy, halo, a * 0.8);
+        p.line(px + u, py, qx + u, qy, halo, a * 0.8);
+        p.line(px, py, qx, qy, core, a);
+        px = qx;
+        py = qy;
+    }
+}
+
+void lightningStrike(Painter& p, double t, const Ctx& o) {
+    const double gx = 0.05, gy = -0.82, sx = (o.n(0, 7) - 0.5) * 0.7;
+    if (t < 0.12) {   // the leader comes down
+        bolt(p, o, sx, 1.0, gx, gy, 0, 0.16, o.A[2], o.A[3], 1, t / 0.12);
+        return;
+    }
+    const double a = t < 0.4 ? 1.0 : 1 - smooth(0.4, 0.95, t);
+    const bool flick = t < 0.45 || (o.frame & 1) == 0;
+    p.glow(gx, gy, 0.95, o.A[2], 1.6 * (1 - smooth(0.12, 0.7, t)));
+    p.glow(sx * 0.5, 0.1, 1.0, o.A[1], 0.9 * (1 - smooth(0.12, 0.6, t)));
+    if (flick) {
+        const int v = t < 0.3 ? 0 : 1 + (o.frame / 2) % 3;
+        bolt(p, o, sx, 1.0, gx, gy, v, 0.16, t < 0.4 ? o.A[3] : o.A[2], t < 0.4 ? kWhite : o.A[4], a);
+        if (t < 0.5) {   // forks
+            bolt(p, o, lerp(sx, gx, 0.4), lerp(1.0, gy, 0.4), gx + 0.55, 0.0, 10 + v, 0.1, o.A[2], o.A[4], a * 0.9);
+            bolt(p, o, lerp(sx, gx, 0.6), lerp(1.0, gy, 0.6), gx - 0.45, -0.45, 20 + v, 0.08, o.A[2], o.A[4], a * 0.9);
+        }
+    }
+    const double u = (t - 0.12) / 0.88;
+    p.ring(gx, gy, 0.7 * easeOut(u * 1.5), 0.16 * easeOut(u * 1.5), 0.04, o.A[4], 1 - smooth(0.1, 0.6, u));
+    shell(p, o, u * 1.4, gx, gy, o.count(12), 70, 0.3, 0.8, o.A, 0.9, 0.1, kPi * 0.1, kPi * 0.9, false);
+    if (t < 0.22) p.disc(gx, gy, 0.16, 0.1, kWhite);
+}
+
+void electricOrb(Painter& p, double t, const Ctx& o) {
+    const double pulse = 0.5 + 0.5 * std::sin(kTau * t * 2);
+    p.glow(0, 0, 0.95, o.A[1], 0.9 + 0.3 * pulse);
+    const int roll = o.frame / 2;   // arcs hold for two frames, then jump
+    for (int i = 0; i < 6; ++i) {
+        const double ang = (i + o.n(i * 31 + roll, 1)) / 6.0 * kTau, far = 0.5 + 0.4 * o.n(i * 31 + roll, 2);
+        if (o.n(i * 31 + roll, 3) < 0.25) continue;
+        bolt(p, o, 0, 0, std::cos(ang) * far, std::sin(ang) * far, i * 7 + roll * 13, 0.12, o.A[2], o.A[4]);
+        p.dot(std::cos(ang) * far, std::sin(ang) * far, kWhite);
+    }
+    const double r = 0.2 + 0.03 * pulse;
+    p.disc(0, 0, r, o.A[3]);
+    p.disc(0, 0, r * 0.72, o.A[5]);
+    p.disc(0, 0, r * 0.42, kWhite);
+}
+
+// ---- Water -------------------------------------------------------------------
+
+void splash(Painter& p, double t, const Ctx& o) {
+    const double gy = -0.62;
+    const double jet = 0.95 * std::sin(kPi * clamp01(t * 1.7));   // the column that jumps up
+    if (jet > 0.02) {
+        p.each(-0.12, gy, 0.12, gy + jet, [&](int X, int Y, double u, double v) {
+            const double k = (v - gy) / jet;
+            if (k < 0 || k > 1 || std::abs(u) > 0.11 * (1 - 0.75 * k)) return;
+            p.put(X, Y, std::abs(u) < 0.04 * (1 - 0.5 * k) ? o.A[5] : o.A[3]);
+        });
+        p.dot(0, gy + jet, kWhite);
+    }
+    const int n = o.count(18);
+    for (int i = 0; i < n; ++i) {   // drops on arcs
+        const double ang = lerp(kPi * 0.2, kPi * 0.8, (i + o.n(i, 1)) / n), spd = 2.0 + 1.3 * o.n(i, 2);
+        auto pos = [&](double v, double& x, double& y) {
+            x = std::cos(ang) * spd * v * 0.7;
+            y = gy + std::sin(ang) * spd * v - 2.9 * v * v;
+        };
+        double x0, y0, x1, y1;
+        pos(std::max(0.0, t - 0.05), x0, y0);
+        pos(t, x1, y1);
+        if (y1 < gy) continue;
+        p.streak(x0, y0, x1, y1, o.A, 0.35, 0.8, 0.5, 1);
+        p.disc(x1, y1, o.n(i, 3) > 0.5 ? 0.035 : 0.02, o.A[4]);
+        p.dot(x1, y1, kWhite);
+    }
+    for (int k = 0; k < 2; ++k) {   // ripples
+        const double u = clamp01(t * 1.2 - 0.25 * k);
+        if (u > 0) p.ring(0, gy, 0.85 * easeOut(u), 0.2 * easeOut(u), 0.03, at(o.A, 0.75 - 0.2 * k), 1 - smooth(0.3, 0.95, u));
+    }
+}
+
+void rain(Painter& p, double t, const Ctx& o) {
+    const double gy = -0.88;
+    const int n = o.count(22);
+    for (int i = 0; i < n; ++i) {
+        const double u = fract(t * (1 + static_cast<int>(o.n(i, 1) * 2)) + o.n(i, 2)), x0 = o.n(i, 3) * 2.6 - 1.0;
+        const double fall = 0.82, lean = -0.35;
+        if (u < fall) {
+            const double k = u / fall, y = lerp(1.15, gy, k), x = x0 + lean * k;
+            p.streak(x - lean * 0.09, y + 0.18, x, y, o.A, 0.3, 0.75, 0.3, 1);
+        } else {   // the drop breaks on the ground
+            const double k = (u - fall) / (1 - fall), x = x0 + lean;
+            p.dot(x - 0.03 - 0.07 * k, gy + 0.09 * std::sin(kPi * k), o.A[5], 1 - k * 0.5);
+            p.dot(x + 0.03 + 0.07 * k, gy + 0.07 * std::sin(kPi * k), o.A[4], 1 - k * 0.5);
+            if (k < 0.5) p.dot(x, gy, kWhite);
+        }
+    }
+}
+
+void bubbles(Painter& p, double t, const Ctx& o) {
+    const int n = o.count(9);
+    for (int i = 0; i < n; ++i) {
+        const double u = fract(t + o.n(i, 1)), x = (o.n(i, 2) - 0.5) * 1.5 + 0.07 * std::sin(kTau * (u * 2 + o.n(i, 3)));
+        const double y = -0.95 + 1.75 * u, r = (0.05 + 0.09 * o.n(i, 4)) * (0.6 + 0.4 * u);
+        if (u < 0.9) {
+            p.disc(x, y, r, o.A[1], 0.3);
+            p.ring(x, y, r, r, 0.02, o.A[4], smooth(0, 0.08, u));
+            p.dot(x - r * 0.45, y + r * 0.45, kWhite);
+        } else {   // pop
+            const double k = (u - 0.9) / 0.1;
+            for (int j = 0; j < 6; ++j) {
+                const double ang = kTau * j / 6;
+                p.dot(x + std::cos(ang) * r * (1 + k), y + std::sin(ang) * r * (1 + k), o.A[5], 1 - k);
+            }
+        }
+    }
+}
+
+// ---- Weather and nature --------------------------------------------------------
+
+void snow(Painter& p, double t, const Ctx& o) {
+    const int n = o.count(30);
+    for (int i = 0; i < n; ++i) {
+        const double near = o.n(i, 1), u = fract(t * (near > 0.6 ? 2 : 1) + o.n(i, 2));
+        const double x = o.n(i, 3) * 2.2 - 1.1 + 0.09 * std::sin(kTau * (u * 2 + o.n(i, 4))), y = 1.08 - 2.16 * u;
+        if (near > 0.8) p.plus(x, y, kWhite, o.A[3]);
+        else p.dot(x, y, near > 0.4 ? o.A[5] : o.A[2]);
+    }
+}
+
+void leaves(Painter& p, double t, const Ctx& o) {
+    const int n = o.count(10);
+    for (int i = 0; i < n; ++i) {
+        const double u = fract(t + o.n(i, 1)), sway = std::sin(kTau * (u * 2 + o.n(i, 2)));
+        const double x = o.n(i, 3) * 2.0 - 1.0 + 0.2 * sway + 0.3 * u, y = 1.1 - 2.2 * u - 0.05 * std::abs(sway);
+        const double tilt = sway * 1.1, len = 0.055 + 0.03 * o.n(i, 4);
+        const double hx = std::cos(tilt) * len, hy = std::sin(tilt) * len, shade = 0.3 + 0.5 * o.n(i, 5);
+        p.streak(x - hx, y - hy, x + hx, y + hy, o.A, shade, shade + 0.2);
+        p.streak(x - hx * 0.6, y - hy * 0.6 - p.unit(), x + hx * 0.6, y + hy * 0.6 - p.unit(), o.A, shade - 0.15, shade);
+    }
+}
+
+void fireflies(Painter& p, double t, const Ctx& o) {
+    const int n = o.count(8);
+    for (int i = 0; i < n; ++i) {
+        const double x = (o.n(i, 1) - 0.5) * 1.6 + 0.16 * std::sin(kTau * (t * (1 + static_cast<int>(o.n(i, 2) * 2)) + o.n(i, 3)));
+        const double y = (o.n(i, 4) - 0.5) * 1.6 + 0.12 * std::sin(kTau * (t * (1 + static_cast<int>(o.n(i, 5) * 2)) + o.n(i, 6)));
+        const double lit = 0.5 + 0.5 * std::sin(kTau * (t * (1 + static_cast<int>(o.n(i, 7) * 2)) + o.n(i, 8)));
+        if (lit > 0.55) {
+            p.glow(x, y, 0.2 + 0.12 * lit, o.A[2], 1.3 * lit);
+            p.dot(x, y, lit > 0.85 ? kWhite : o.A[5]);
+        } else {
+            p.dot(x, y, o.A[1], 0.35 + lit);
+        }
+    }
+}
+
+// ---- Combat ------------------------------------------------------------------
+
+void hitSpark(Painter& p, double t, const Ctx& o) {
+    p.glow(0, 0, 0.6, o.A[2], 1.3 * (1 - smooth(0, 0.5, t)));
+    const int n = o.count(8);
+    for (int i = 0; i < n; ++i) {
+        const double ang = kTau * (i + 0.6 * o.n(i, 1)) / n, far = 0.5 + 0.45 * o.n(i, 2);
+        const double d1 = 0.12 + far * easeOut(t * 1.2), d0 = 0.12 + far * easeOut(std::max(0.0, t * 1.2 - 0.3));
+        const double a = 1 - smooth(0.55, 1, t);
+        p.streak(std::cos(ang) * d0, std::sin(ang) * d0, std::cos(ang) * d1, std::sin(ang) * d1, o.A, 0.4, 1.0, a * 0.6, a);
+        p.dot(std::cos(ang) * d1, std::sin(ang) * d1, kWhite, a);
+    }
+    if (t < 0.4) {   // the star at the point of contact
+        const double k = 1 - t / 0.4;
+        const int arm = std::max(1, static_cast<int>(std::lround(10 * k * o.size / 64.0)));
+        p.plus(0, 0, kWhite, o.A[5], 1, arm);
+        p.disc(0, 0, 0.16 * k, kWhite);
+    }
+}
+
+void slash(Painter& p, double t, const Ctx& o) {
+    const double a0 = kPi * 0.78, a1 = -kPi * 0.28;
+    const double head = lerp(a0, a1, easeOut(t * 2.6)), tail = lerp(a0, a1, smooth(0.3, 0.95, t));
+    const double fade = 1 - smooth(0.6, 0.95, t);
+    p.each(-1, -1, 1, 1, [&](int X, int Y, double u, double v) {
+        const double ang = std::atan2(v + 0.15, u + 0.1), d = std::hypot(u + 0.1, v + 0.15);
+        if (ang > tail || ang < head) return;
+        const double f = (tail - ang) / std::max(1e-6, tail - head);   // 0 at the tail, 1 at the head
+        const double th = 0.34 * std::sin(kPi * std::pow(f, 0.75)), outer = 0.9, inner = outer - th;
+        if (d > outer || d < inner) return;
+        const double k = (d - inner) / std::max(1e-6, th);   // 1 on the cutting edge
+        p.put(X, Y, k > 0.62 ? kWhite : at(o.A, 0.3 + 0.9 * k), fade * (k > 0.35 ? 1.0 : 0.3 + 1.6 * k) * (0.45 + 0.75 * f));
+    });
+    const int n = o.count(7);
+    for (int i = 0; i < n; ++i) {
+        const double ang = lerp(a0, a1, o.n(i, 1)), d = 0.9 + 0.25 * t * (0.3 + o.n(i, 2));
+        if (ang < head - 0.1) continue;
+        p.dot(std::cos(ang) * d - 0.1, std::sin(ang) * d - 0.15, o.A[5], fade * (((o.frame + i) & 1) ? 1.0 : 0.5));
+    }
+}
+
+void poisonCloud(Painter& p, double t, const Ctx& o) {
+    p.glow(0, -0.1, 0.95, o.A[0], 0.6);
+    std::vector<Lump> lumps;
+    for (int i = 0; i < 8; ++i) {
+        const double ph = o.n(i, 1), ang = kTau * (i + o.n(i, 2)) / 8;
+        lumps.push_back({std::cos(ang) * 0.36 + 0.06 * std::sin(kTau * (t + ph)), -0.15 + std::sin(ang) * 0.22 + 0.05 * std::cos(kTau * (t + ph)),
+                         0.24 + 0.05 * std::sin(kTau * (t + ph * 3))});
+    }
+    lumps.push_back({0, -0.12, 0.34 + 0.03 * std::sin(kTau * t)});
+    cloud(p, lumps, o.A[1], o.A[2], o.A[3], 0.92, true);
+    const int n = o.count(7);
+    for (int i = 0; i < n; ++i) {   // bubbles rising out of it
+        const double u = fract(t + o.n(i, 3)), x = (o.n(i, 4) - 0.5) * 1.0, y = -0.1 + 0.95 * u, r = 0.03 + 0.04 * o.n(i, 5);
+        if (u < 0.85) {
+            p.ring(x, y, r, r, 0.02, o.A[4], smooth(0, 0.1, u));
+            p.dot(x - r * 0.4, y + r * 0.4, o.A[5]);
+        } else {
+            p.plus(x, y, o.A[5], o.A[4], 1 - (u - 0.85) / 0.15);
+        }
+    }
+}
+
+// ---- Pickups -------------------------------------------------------------------
+
+void sparkle(Painter& p, double t, const Ctx& o) {
+    const int n = std::max(4, o.count(5));
+    for (int i = 0; i < n; ++i) {
+        const double u = fract(t + (i + 0.6 * o.n(i, 1)) / n), s = std::sin(kPi * u);
+        // One star per sector, so two never sit on top of each other.
+        const double ang = kTau * (i + 0.7 * o.n(i, 2)) / n, far = 0.25 + 0.5 * o.n(i, 3), x = std::cos(ang) * far, y = std::sin(ang) * far;
+        if (s > 0.85) {
+            p.plus(x, y, kWhite, o.A[4], 1, std::max(2, static_cast<int>(std::lround(3 * o.size / 32.0))));
+            p.plus(x, y, kWhite, kWhite, 1, 1);
+            p.glow(x, y, 0.3, o.A[2], 0.9);
+        } else if (s > 0.5) {
+            p.plus(x, y, kWhite, o.A[4]);
+        } else if (s > 0.2) {
+            p.dot(x, y, o.A[4]);
+        }
+    }
+}
+
+void coinBurst(Painter& p, double t, const Ctx& o) {
+    const double gy = -0.7, fade = 1 - smooth(0.8, 0.98, t);
+    const int n = o.count(9);
+    for (int i = 0; i < n; ++i) {
+        const double ang = lerp(kPi * 0.25, kPi * 0.75, (i + o.n(i, 1)) / n), spd = 2.1 + 1.0 * o.n(i, 2);
+        const double x = std::cos(ang) * spd * t * 0.55, y = gy + std::sin(ang) * spd * t - 2.7 * t * t;
+        if (y < gy - 0.05) continue;
+        const double w = std::abs(std::cos(kTau * (t * 3 + o.n(i, 3)))), r = 0.085;   // the coin turns
+        p.disc(x, y, std::max(0.02, r * w), r, o.A[2], fade);
+        p.disc(x, y, std::max(0.012, r * w * 0.65), r * 0.72, o.A[4], fade);
+        if (w > 0.6) p.dot(x - r * 0.3, y + r * 0.3, kWhite, fade);
+    }
+    const int m = o.count(10);
+    for (int i = 0; i < m; ++i) {
+        const double u = clamp01(t * 1.4 - o.n(i, 4) * 0.4);
+        if (u <= 0 || u >= 1) continue;
+        const double x = (o.n(i, 5) - 0.5) * 1.4, y = gy + 0.2 + 1.2 * o.n(i, 6) * easeOut(u);
+        if (((o.frame + i) & 1) != 0) p.plus(x, y, kWhite, o.A[5], 1 - u);
+        else p.dot(x, y, o.A[5], 1 - u);
+    }
+    p.glow(0, gy + 0.2, 0.7, o.A[1], 1 - smooth(0, 0.5, t));
+}
+
+struct Entry {
+    Info info;
+    Fn fn;
+    const char* accent;   // second ramp
+};
+
+const std::vector<Entry>& entries() {
+    static const std::vector<Entry> list = {
+        {{"firework-burst", "Firework burst", "Explosions", "A rocket climbs and bursts into two shells of falling sparks.", 96, 40, 24, false, "gold"}, fireworkBurst, "pink"},
+        {{"explosion", "Explosion", "Explosions", "A white flash, a fireball that cools into smoke, sparks and a ground ring.", 64, 26, 20, false, "fire"}, explosion, "fire"},
+        {{"shockwave", "Shockwave", "Explosions", "Two rings race out along the ground, throwing grit.", 64, 18, 20, false, "dust"}, shockwave, "dust"},
+        {{"smoke-puff", "Smoke puff", "Explosions", "A puff of smoke swells, rises and thins out.", 48, 20, 16, false, "smoke"}, smokePuff, "smoke"},
+        {{"dust-landing", "Landing dust", "Explosions", "Dust kicked out to both sides by a landing or a dash.", 48, 14, 20, false, "dust"}, dustLanding, "dust"},
+        {{"flame", "Flame", "Fire", "A standing flame with a bright core and rising sparks.", 48, 16, 14, true, "fire"}, flame, "fire"},
+        {{"embers", "Embers", "Fire", "Embers drifting up across the whole frame.", 64, 24, 14, true, "fire"}, embers, "fire"},
+        {{"fire-pillar", "Fire pillar", "Fire", "A column of fire erupts from the ground and dies down.", 64, 28, 20, false, "fire"}, firePillar, "fire"},
+        {{"magic-burst", "Magic burst", "Magic", "A ring of force with twinkling motes.", 64, 20, 20, false, "magic"}, magicBurst, "pink"},
+        {{"heal-aura", "Healing aura", "Magic", "A pulsing circle on the ground with rising plus signs.", 64, 24, 14, true, "heal"}, healAura, "heal"},
+        {{"portal", "Portal", "Magic", "An upright gateway with matter spiralling into it.", 64, 24, 16, true, "magic"}, portal, "magic"},
+        {{"charge-up", "Charge up", "Magic", "Motes are pulled into a growing core, then it releases.", 64, 30, 20, false, "gold"}, chargeUp, "gold"},
+        {{"level-up", "Level up", "Magic", "A column of light with a ground ring and rising stars.", 64, 30, 20, false, "gold"}, levelUp, "gold"},
+        {{"teleport", "Teleport", "Magic", "A beam narrows to a line while rings slide up it.", 64, 24, 20, false, "ice"}, teleport, "ice"},
+        {{"shield", "Shield bubble", "Magic", "A protective bubble with a sheen crossing it.", 64, 20, 14, true, "ice"}, shield, "ice"},
+        {{"ice-shatter", "Ice shatter", "Ice", "Shards tumble outwards and fall.", 64, 22, 20, false, "ice"}, iceShatter, "ice"},
+        {{"frost-nova", "Frost nova", "Ice", "A freezing ring spreads along the ground, raising crystals.", 64, 22, 20, false, "ice"}, frostNova, "ice"},
+        {{"lightning-strike", "Lightning strike", "Lightning", "A leader comes down, the bolt flashes, flickers and fades.", 64, 18, 20, false, "storm"}, lightningStrike, "storm"},
+        {{"electric-orb", "Electric orb", "Lightning", "A bright core throwing short arcs.", 48, 16, 16, true, "storm"}, electricOrb, "storm"},
+        {{"splash", "Splash", "Water", "A jet jumps up, drops arc away and ripples spread.", 64, 20, 20, false, "water"}, splash, "water"},
+        {{"rain", "Rain", "Water", "Slanting rain that breaks on the ground.", 64, 12, 20, true, "water"}, rain, "water"},
+        {{"bubbles", "Bubbles", "Water", "Bubbles wobble upwards and pop.", 64, 28, 14, true, "water"}, bubbles, "water"},
+        {{"snow", "Snow", "Weather and nature", "Near and far snowflakes drifting down.", 64, 28, 12, true, "snow"}, snow, "snow"},
+        {{"leaves", "Falling leaves", "Weather and nature", "Leaves swaying down on the wind.", 64, 28, 12, true, "autumn"}, leaves, "autumn"},
+        {{"fireflies", "Fireflies", "Weather and nature", "Wandering lights that glow and dim.", 64, 32, 12, true, "toxic"}, fireflies, "toxic"},
+        {{"hit-spark", "Hit spark", "Combat", "A star and streaks at the point of impact.", 48, 9, 24, false, "gold"}, hitSpark, "gold"},
+        {{"slash", "Slash", "Combat", "A crescent sweep with a bright cutting edge.", 64, 10, 24, false, "steel"}, slash, "steel"},
+        {{"poison-cloud", "Poison cloud", "Combat", "A churning cloud with rising bubbles.", 64, 24, 12, true, "toxic"}, poisonCloud, "toxic"},
+        {{"sparkle", "Sparkle", "Pickups", "Stars twinkling over an item.", 32, 16, 12, true, "gold"}, sparkle, "gold"},
+        {{"coin-burst", "Coin burst", "Pickups", "Spinning coins jump up and fall.", 64, 22, 20, false, "gold"}, coinBurst, "gold"},
+    };
+    return list;
+}
+
+} // namespace
+
+const std::vector<Info>& catalog() {
+    static const std::vector<Info> list = [] {
+        std::vector<Info> v;
+        for (const Entry& e : entries()) v.push_back(e.info);
+        return v;
+    }();
+    return list;
+}
+
+const Info* find(std::string_view id) {
+    for (const Info& i : catalog())
+        if (i.id == id) return &i;
+    return nullptr;
+}
+
+const std::vector<std::string>& paletteNames() {
+    static const std::vector<std::string> names = [] {
+        std::vector<std::string> v;
+        for (const Pal& p : kPals) v.emplace_back(p.name);
+        return v;
+    }();
+    return names;
+}
+
+std::vector<Rgba8> paletteRamp(std::string_view name) {
+    const Ramp* r = rampByName(name);
+    return r ? std::vector<Rgba8>(r->begin(), r->end()) : std::vector<Rgba8>{};
+}
+
+const char* toString(Glow g) noexcept {
+    switch (g) {
+    case Glow::None: return "none";
+    case Glow::Dither: return "dither";
+    case Glow::Soft: return "soft";
+    }
+    return "dither";
+}
+
+bool glowFromString(std::string_view s, Glow& out) noexcept {
+    for (Glow g : {Glow::None, Glow::Dither, Glow::Soft})
+        if (s == toString(g)) {
+            out = g;
+            return true;
+        }
+    return false;
+}
+
+Result<Clip> render(const Options& opt) {
+    const Entry* entry = nullptr;
+    for (const Entry& e : entries())
+        if (e.info.id == opt.id) entry = &e;
+    if (!entry) return Error{ErrorCode::NotFound, "Unknown effect \"" + opt.id + "\""};
+    Clip clip;
+    clip.info = entry->info;
+    if (opt.size) {
+        if (opt.size < 16 || opt.size > 256) return Error{ErrorCode::InvalidArgument, "Effect size must be 16 to 256 pixels"};
+        clip.info.size = opt.size;
+    }
+    if (opt.frames) {
+        if (opt.frames < 4 || opt.frames > 120) return Error{ErrorCode::InvalidArgument, "Effect length must be 4 to 120 frames"};
+        clip.info.frames = opt.frames;
+    }
+    if (opt.fps) {
+        if (opt.fps < 4 || opt.fps > 60) return Error{ErrorCode::InvalidArgument, "Effect speed must be 4 to 60 frames per second"};
+        clip.info.fps = opt.fps;
+    }
+    Ctx o;
+    o.seed = opt.seed;
+    o.size = clip.info.size;
+    o.frames = clip.info.frames;
+    o.S = *rampByName("smoke");
+    if (opt.palette.empty()) {
+        o.A = *rampByName(entry->info.palette);
+        o.B = *rampByName(entry->accent);
+    } else {
+        const Ramp* r = rampByName(opt.palette);
+        if (!r) return Error{ErrorCode::InvalidArgument, "Unknown palette \"" + opt.palette + "\""};
+        o.A = o.B = *r;
+        clip.info.palette = opt.palette;
+    }
+    for (int f = 0; f < o.frames; ++f) {
+        Painter p(o.size);
+        o.frame = f;
+        entry->fn(p, static_cast<double>(f) / o.frames, o);
+        clip.frames.push_back(p.finish(opt.glow));
+        clip.durations.push_back(static_cast<int>(std::lround(1000.0 / clip.info.fps)));
+    }
+    return clip;
+}
+
+} // namespace acestudio::pixelfx

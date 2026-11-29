@@ -45,6 +45,8 @@ add_executable(AceStudio WIN32
     src/AnimationDialogs.h
     src/AnimationDialogs.cpp
     src/SpriteAnimateDialog.cpp
+    src/PixelFxDialog.h
+    src/PixelFxDialog.cpp
     src/MotionStudioPanel.h
     src/MotionStudioPanel.cpp
     src/ExportDialog.h

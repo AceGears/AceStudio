@@ -631,6 +631,46 @@ std::vector<Tool> aceStudioTools(const ToolEnv& envIn) {
                      b.overwrite();
                      return fromCli(runCliConfirm(*envPtr, b.args, call));
                  }});
+    t.push_back({"pixel_fx_list", "List the code-made pixel effects",
+                 "Lists the pixel effects AceStudio generates from code (no AI model, no source image): explosions, fire, "
+                 "magic, ice, lightning, water, weather, combat and pickups, with each effect's id, default size, length "
+                 "and whether it loops, and the palette names for pixel_fx.",
+                 obj({}, {}), readOnly(),
+                 [envPtr](const json& a, const ToolCall& call) {
+                     ArgBuilder b{*envPtr, a, {"fx", "list"}, {}};
+                     return fromCli(runCli(*envPtr, b.args, call));
+                 }});
+    t.push_back({"pixel_fx", "Generate a pixel effect from code (no AI)",
+                 std::string("Generates a pixel-art effect animation from code: particles are simulated, snapped to whole "
+                             "pixels, coloured from a six-colour ramp and faded by dropping pixels in an ordered pattern, so "
+                             "alpha stays binary and the palette short. The same seed gives the same animation. Writes a "
+                             "strip PNG, a GIF and a JSON with the frame rectangles and durations. Ids come from "
+                             "pixel_fx_list; \"all\" renders every effect.") +
+                     kPathNote,
+                 obj({{"effect", str("Effect id from pixel_fx_list (for example firework-burst), or \"all\"")},
+                      {"out", str("Output folder")},
+                      {"size", integer("Canvas size in pixels (default: the effect's own, 32-96)", 16, 256)},
+                      {"frames", integer("Length in frames (default: the effect's own)", 4, 120)},
+                      {"fps", integer("Frames per second (default: the effect's own)", 4, 60)},
+                      {"seed", integer("Particle pattern (same seed, same animation)", 0, 1000000)},
+                      {"palette", str("A palette name from pixel_fx_list (default: the effect's own colours)")},
+                      {"glow", oneOf("Glow layer: dither keeps binary alpha (default), soft is semi-transparent, none", {"dither", "soft", "none"})},
+                      {"overwrite", kOverwrite}},
+                     {"effect", "out"}),
+                 writes(),
+                 [envPtr](const json& a, const ToolCall& call) {
+                     if (!a.contains("effect") || !a["effect"].is_string()) return badArgs("effect must be an effect id");
+                     ArgBuilder b{*envPtr, a, {"fx", "render", a["effect"].get<std::string>()}, {}};
+                     if (!b.path("out", "--out")) return badArgs(b.error);
+                     b.opt("size", "--size");
+                     b.opt("frames", "--frames");
+                     b.opt("fps", "--fps");
+                     b.opt("seed", "--seed");
+                     b.opt("palette", "--palette");
+                     b.opt("glow", "--glow");
+                     b.overwrite();
+                     return fromCli(runCliConfirm(*envPtr, b.args, call));
+                 }});
     t.push_back({"sprite_effect", "Animate an environmental sprite (no AI)",
                  std::string("Loops an environmental sprite procedurally, in its own colours: fire flickers and rises above the "
                              "logs, water ripples, plants sway above the trunk, flags wave from the pole, smoke rises, magic "

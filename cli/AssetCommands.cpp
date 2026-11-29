@@ -10,6 +10,7 @@
 #include "acestudio/core/Inbetween.h"
 #include "acestudio/core/AnimRouter.h"
 #include "acestudio/core/Effects.h"
+#include "acestudio/core/PixelFx.h"
 #include "acestudio/core/AnimCodec.h"
 #include "acestudio/core/WorldMap.h"
 #include "acestudio/core/AssetFiles.h"
@@ -404,6 +405,76 @@ int cmdEffect(const Args& a, Output& out) {
                         {"frameWidth", fw}, {"frameHeight", fh}, {"animatedPixels", moving}, {"reason", reason},
                         {"style", o.effect == fx::Effect::Fire ? fx::toString(o.fire) : ""}},
                        "Wrote " + png.string() + " and " + gif.string() + "\n");
+}
+
+// fx list | fx render <id|all> --out dir [--size N] [--frames N] [--fps N] [--seed N] [--palette P] [--glow G]
+int cmdFx(const Args& a, Output& out) {
+    const std::string sub = a.positional.size() > 1 ? a.positional[1] : "";
+    if (sub == "list" && a.positional.size() == 2) {
+        json list = json::array();
+        std::string human, category;
+        for (const pixelfx::Info& i : pixelfx::catalog()) {
+            list.push_back({{"id", i.id}, {"name", i.name}, {"category", i.category}, {"description", i.description},
+                            {"size", i.size}, {"frames", i.frames}, {"fps", i.fps}, {"loops", i.loops}, {"palette", i.palette}});
+            if (i.category != category) human += (category = i.category) + "\n";
+            human += "  " + i.id + std::string(i.id.size() < 18 ? 18 - i.id.size() : 1, ' ') + (i.loops ? "loop  " : "once  ") + i.description + "\n";
+        }
+        std::string pals;
+        for (const std::string& p : pixelfx::paletteNames()) pals += (pals.empty() ? "" : ", ") + p;
+        return out.success({{"effects", list}, {"palettes", pixelfx::paletteNames()}}, human + "Palettes: " + pals + "\n");
+    }
+    if (sub != "render" || a.positional.size() != 3) return out.fail(kUsage, "fx: expected 'fx list' or 'fx render <id|all> --out <folder>'");
+    const auto outDir = a.opt("out");
+    if (!outDir) return out.fail(kUsage, "fx render: --out (a folder) is required");
+    pixelfx::Options o;
+    for (const char* key : {"size", "frames", "fps", "seed"})
+        if (a.opt(key) && !optInt(a, key)) return out.fail(kUsage, std::string("fx render: --") + key + " expects a whole number");
+    o.size = optInt(a, "size").value_or(0);
+    o.frames = optInt(a, "frames").value_or(0);
+    o.fps = optInt(a, "fps").value_or(0);
+    o.seed = static_cast<unsigned>(optInt(a, "seed").value_or(1));
+    o.palette = a.opt("palette").value_or("");
+    if (auto g = a.opt("glow"); g && !pixelfx::glowFromString(*g, o.glow)) return out.fail(kUsage, "fx render: --glow expects dither, soft or none");
+    std::vector<std::string> ids;
+    if (a.positional[2] == "all")
+        for (const pixelfx::Info& i : pixelfx::catalog()) ids.push_back(i.id);
+    else ids.push_back(a.positional[2]);
+    const fs::path dir = *outDir;
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    json made = json::array();
+    std::string human;
+    for (const std::string& id : ids) {
+        o.id = id;
+        auto clip = pixelfx::render(o);
+        if (!clip) return out.fail(clip.error().code == ErrorCode::NotFound ? kUsage : kUsage, clip.error().message + " (see 'fx list')");
+        const pixelfx::Clip& c = clip.value();
+        const fs::path png = dir / (id + ".png"), gif = dir / (id + ".gif"), meta = dir / (id + ".json");
+        if (!a.force && (fs::exists(png, ec) || fs::exists(gif, ec) || fs::exists(meta, ec)))
+            return out.fail(kIo, png.string() + " already exists (use --force)");
+        const int n = c.info.size;
+        Image strip(n * static_cast<int>(c.frames.size()), n);
+        std::vector<AnimFrame> anim;
+        json frames = json::array();
+        for (std::size_t i = 0; i < c.frames.size(); ++i) {
+            strip.blit(c.frames[i], static_cast<int>(i) * n, 0);
+            anim.push_back({c.frames[i], c.durations[i]});
+            frames.push_back({{"x", static_cast<int>(i) * n}, {"y", 0}, {"w", n}, {"h", n}, {"duration", c.durations[i]}});
+        }
+        if (auto st = writePng(strip, png); !st) return out.fail(st.error());
+        auto bytes = encodeGif(anim, c.info.loops ? 0 : 1);
+        if (!bytes) return out.fail(bytes.error());
+        if (auto st = writeFileAtomic(gif, bytes.value()); !st) return out.fail(st.error());
+        const json doc = {{"effect", id}, {"image", png.filename().string()}, {"frameWidth", n}, {"frameHeight", n}, {"fps", c.info.fps},
+                          {"loops", c.info.loops}, {"palette", c.info.palette}, {"glow", pixelfx::toString(o.glow)}, {"seed", o.seed},
+                          {"frames", frames}};
+        const std::string text = doc.dump(2);
+        if (auto st = writeFileAtomic(meta, std::vector<std::uint8_t>(text.begin(), text.end())); !st) return out.fail(st.error());
+        made.push_back({{"effect", id}, {"files", {png.string(), gif.string(), meta.string()}}, {"frames", c.frames.size()},
+                        {"frameWidth", n}, {"frameHeight", n}, {"fps", c.info.fps}, {"loops", c.info.loops}});
+        human += "Wrote " + png.string() + ", .gif and .json\n";
+    }
+    return out.success({{"effects", made}}, human);
 }
 
 int cmdAnimate(const Args& a, Output& out) {
