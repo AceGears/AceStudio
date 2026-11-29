@@ -124,7 +124,11 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
     seedRow->addWidget(m_seed);
     seedRow->addWidget(shuffle);
     seedRow->addStretch();
-    form->addRow(tr("S&eed:"), seedRow);
+    // A row that holds a layout gets no buddy, and without one Qt shows the
+    // "&" literally ("S&eed:" on the test PC): give the label its buddy.
+    auto* seedLabel = new QLabel(tr("S&eed:"), this);
+    seedLabel->setBuddy(m_seed);
+    form->addRow(seedLabel, seedRow);
 
     auto* buttons = new QDialogButtonBox(this);
     m_openButton = buttons->addButton(tr("Open as Animation"), QDialogButtonBox::AcceptRole);
