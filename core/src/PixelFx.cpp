@@ -194,7 +194,7 @@ public:
             // their sides. A lone spark keeps its look, pixels that are
             // fading out in the dither pattern are not boxed in, and the glow
             // (added after) stays outside the line.
-            const std::size_t count = static_cast<std::size_t>(m_n) * m_n;
+            const std::size_t count = static_cast<std::size_t>(m_n) * static_cast<std::size_t>(m_n);
             std::vector<std::uint8_t> big(count, 0), seen(count, 0);
             std::vector<int> stack, piece;
             for (int start = 0; start < static_cast<int>(count); ++start) {
