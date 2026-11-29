@@ -79,7 +79,9 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
   from a six-colour ramp and fades them by dropping pixels in an ordered pattern, so alpha stays
   0 or 255 and no colour is invented. Choose the size (16-256 px), length, speed, one of 15 colour
   ramps, the glow (dithered, soft or none), mirroring (effects that travel point right) and a seed; the same seed gives the same animation.
-  Looping effects close seamlessly; one-shots end empty. Checked on the test PC with nightlies
+  The dialog has a search box and **Export…** (strip PNG + GIF + JSON, the same writer as the
+  command line); Lua scripts get `ace.pixel_fx_list()`, `ace.pixel_fx_palettes()` and
+  `ace.pixel_fx(id, options)`. Looping effects close seamlessly; one-shots end empty. Checked on the test PC with nightlies
   `17a4e77` and `0e2a334`: the dialog lists the effects, the preview plays, Mirror flips it, Open as
   Animation makes a 12-frame tagged document, and the colour list (with swatches), the glow list,
   New Variation and a typed size all change the preview.

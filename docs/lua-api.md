@@ -193,6 +193,19 @@ local k = d:rig_motion("preset:quad-walk", {fps = 10, facing = "right"})
 print(k.keys .. " keys from frame " .. k.first, k.matched["leg0 thigh"])
 ```
 
+### Effects made by code
+
+| Function | |
+|---|---|
+| `ace.pixel_fx_list()` | list of `{id, name, category, description, size, frames, fps, loops, palette}`: every effect of the Effect Generator |
+| `ace.pixel_fx_palettes()` | the colour ramp names (`"gold"`, `"fire"`, `"ice"` ...) |
+| `ace.pixel_fx(id[, {size, frames, fps, seed, palette, glow, mirror}])` | `{frames, durations, loops, fps, size, palette, id}`: the effect rendered. `size` 16-256, `frames` 4-120, `fps` 4-60, `glow` `"dither"` (default), `"soft"` or `"none"`; the same `seed` gives the same frames |
+
+```lua
+local fx = ace.pixel_fx("explosion", {palette = "ice", seed = 7})
+for i, frame in ipairs(fx.frames) do frame:save(("explosion_%02d.png"):format(i)) end
+```
+
 ### 3D motion onto a sprite
 
 | Function | |

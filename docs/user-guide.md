@@ -315,7 +315,11 @@ nature, combat, pickups, emotes, sci-fi) and it plays in the preview.
 - **Seed**: the particle pattern. **New Variation** picks another; the same seed always gives
   the same animation.
 
+Type in **Search effects** to narrow the list by name, category or description.
+
 **Open as Animation** opens the frames as a document with one tag, ready to edit or export.
+**Export…** saves a strip PNG, a GIF and the frame data (JSON) straight into a folder; it asks
+before replacing files. Scripts can render effects too: `ace.pixel_fx("explosion")` (see the Lua API).
 From the command line: `acestudio-cli fx list` and
 `acestudio-cli fx render explosion --out effects --palette ice`.
 

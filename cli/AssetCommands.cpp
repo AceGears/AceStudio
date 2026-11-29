@@ -450,27 +450,10 @@ int cmdFx(const Args& a, Output& out) {
         auto clip = pixelfx::render(o);
         if (!clip) return out.fail(clip.error().code == ErrorCode::NotFound ? kUsage : kUsage, clip.error().message + " (see 'fx list')");
         const pixelfx::Clip& c = clip.value();
-        const fs::path png = dir / (id + ".png"), gif = dir / (id + ".gif"), meta = dir / (id + ".json");
-        if (!a.force && (fs::exists(png, ec) || fs::exists(gif, ec) || fs::exists(meta, ec)))
-            return out.fail(kIo, png.string() + " already exists (use --force)");
+        auto files = pixelfx::writeFiles(c, o, dir, a.force);
+        if (!files) return out.fail(files.error().code == ErrorCode::IoError ? Error{ErrorCode::IoError, files.error().message + " (use --force)"} : files.error());
+        const fs::path png = files.value().png, gif = files.value().gif, meta = files.value().json;
         const int n = c.info.size;
-        Image strip(n * static_cast<int>(c.frames.size()), n);
-        std::vector<AnimFrame> anim;
-        json frames = json::array();
-        for (std::size_t i = 0; i < c.frames.size(); ++i) {
-            strip.blit(c.frames[i], static_cast<int>(i) * n, 0);
-            anim.push_back({c.frames[i], c.durations[i]});
-            frames.push_back({{"x", static_cast<int>(i) * n}, {"y", 0}, {"w", n}, {"h", n}, {"duration", c.durations[i]}});
-        }
-        if (auto st = writePng(strip, png); !st) return out.fail(st.error());
-        auto bytes = encodeGif(anim, c.info.loops ? 0 : 1);
-        if (!bytes) return out.fail(bytes.error());
-        if (auto st = writeFileAtomic(gif, bytes.value()); !st) return out.fail(st.error());
-        const json doc = {{"effect", id}, {"image", png.filename().string()}, {"frameWidth", n}, {"frameHeight", n}, {"fps", c.info.fps},
-                          {"loops", c.info.loops}, {"palette", c.info.palette}, {"glow", pixelfx::toString(o.glow)}, {"seed", o.seed}, {"mirror", o.mirror},
-                          {"frames", frames}};
-        const std::string text = doc.dump(2);
-        if (auto st = writeFileAtomic(meta, std::vector<std::uint8_t>(text.begin(), text.end())); !st) return out.fail(st.error());
         made.push_back({{"effect", id}, {"files", {png.string(), gif.string(), meta.string()}}, {"frames", c.frames.size()},
                         {"frameWidth", n}, {"frameHeight", n}, {"fps", c.info.fps}, {"loops", c.info.loops}});
         human += "Wrote " + png.string() + ", .gif and .json\n";

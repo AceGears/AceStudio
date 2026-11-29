@@ -5,6 +5,10 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QDir>
+#include <QFileDialog>
+#include <QLineEdit>
+#include <QMessageBox>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QIcon>
@@ -19,6 +23,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <filesystem>
 
 namespace acestudio::ui {
 
@@ -37,6 +42,14 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
     auto* row = new QHBoxLayout;
     root->addLayout(row, 1);
 
+    auto* left = new QVBoxLayout;
+    row->addLayout(left);
+    m_search = new QLineEdit(this);
+    m_search->setPlaceholderText(tr("Search effects…"));
+    m_search->setClearButtonEnabled(true);
+    m_search->setAccessibleName(tr("Search effects"));
+    m_search->setMaximumWidth(280);
+    left->addWidget(m_search);
     m_tree = new QTreeWidget(this);
     m_tree->setAccessibleName(tr("Effects"));
     m_tree->setHeaderHidden(true);
@@ -55,7 +68,8 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
         item->setToolTip(0, qs(i.description));
         if (!first) first = item;
     }
-    row->addWidget(m_tree);
+    left->addWidget(m_tree, 1);
+    connect(m_search, &QLineEdit::textChanged, this, &PixelFxDialog::filter);
 
     auto* right = new QVBoxLayout;
     row->addLayout(right, 1);
@@ -134,6 +148,9 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
 
     auto* buttons = new QDialogButtonBox(this);
     m_openButton = buttons->addButton(tr("Open as Animation"), QDialogButtonBox::AcceptRole);
+    m_exportButton = buttons->addButton(tr("E&xport…"), QDialogButtonBox::ActionRole);
+    m_exportButton->setToolTip(tr("Save a strip PNG, a GIF and the frame data (JSON) into a folder."));
+    connect(m_exportButton, &QPushButton::clicked, this, &PixelFxDialog::exportFiles);
     buttons->addButton(QDialogButtonBox::Close);
     connect(m_openButton, &QPushButton::clicked, this, &PixelFxDialog::openDocument);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
@@ -166,6 +183,7 @@ QString PixelFxDialog::currentId() const {
 void PixelFxDialog::effectChanged() {
     const fx::Info* info = fx::find(currentId().toStdString());
     m_openButton->setEnabled(info != nullptr);
+    m_exportButton->setEnabled(info != nullptr);
     if (!info) return;   // a category row
     m_loading = true;
     m_size->setValue(info->size);
@@ -192,11 +210,14 @@ void PixelFxDialog::rebuild() {
         m_preview->clear();
         m_info->setText(qs(clip.error().message));
         m_openButton->setEnabled(false);
+        m_exportButton->setEnabled(false);
         m_clip = {};
         return;
     }
     m_clip = std::move(clip).value();
+    m_used = o;
     m_openButton->setEnabled(true);
+    m_exportButton->setEnabled(true);
     const double seconds = static_cast<double>(m_clip.info.frames) / m_clip.info.fps;
     m_info->setText(tr("%1 %2 frames of %3 × %3 px, %4 s, %5.")
                         .arg(qs(m_clip.info.description))
@@ -229,6 +250,57 @@ void PixelFxDialog::showFrame() {
     const bool last = m_frame + 1 == static_cast<int>(m_clip.frames.size());
     m_timer->start(last && !m_clip.info.loops ? std::max(ms, 500) : ms);
     ++m_frame;
+}
+
+void PixelFxDialog::filter(const QString& text) {
+    // Matches the name, the id, the description and the category.
+    const QString needle = text.trimmed();
+    QTreeWidgetItem* firstMatch = nullptr;
+    for (int g = 0; g < m_tree->topLevelItemCount(); ++g) {
+        QTreeWidgetItem* group = m_tree->topLevelItem(g);
+        const bool groupHit = !needle.isEmpty() && group->text(0).contains(needle, Qt::CaseInsensitive);
+        int shown = 0;
+        for (int i = 0; i < group->childCount(); ++i) {
+            QTreeWidgetItem* item = group->child(i);
+            const bool hit = needle.isEmpty() || groupHit || item->text(0).contains(needle, Qt::CaseInsensitive) ||
+                             item->data(0, Qt::UserRole).toString().contains(needle, Qt::CaseInsensitive) ||
+                             item->toolTip(0).contains(needle, Qt::CaseInsensitive);
+            item->setHidden(!hit);
+            if (hit) {
+                ++shown;
+                if (!firstMatch) firstMatch = item;
+            }
+        }
+        group->setHidden(shown == 0);
+    }
+    // Keep a visible effect selected so the preview follows the search.
+    QTreeWidgetItem* current = m_tree->currentItem();
+    if (firstMatch && (!current || current->isHidden() || current->childCount() > 0)) m_tree->setCurrentItem(firstMatch);
+}
+
+void PixelFxDialog::exportFiles() {
+    if (m_debounce->isActive()) {   // an option was just changed: use it
+        m_debounce->stop();
+        rebuild();
+    }
+    if (m_clip.frames.empty()) return;
+    const QString dir = QFileDialog::getExistingDirectory(this, tr("Export Effect To"), m_lastExportDir);
+    if (dir.isEmpty()) return;
+    m_lastExportDir = dir;
+    const std::filesystem::path folder = std::filesystem::path(dir.toStdWString());
+    auto files = fx::writeFiles(m_clip, m_used, folder, false);
+    if (!files && files.error().code == ErrorCode::IoError && files.error().message.find("already exists") != std::string::npos) {
+        // Never replace a file without asking.
+        if (QMessageBox::question(this, tr("Export Effect"), tr("%1 is already in that folder. Replace it and its GIF and JSON?").arg(qs(m_clip.info.id + ".png"))) !=
+            QMessageBox::Yes)
+            return;
+        files = fx::writeFiles(m_clip, m_used, folder, true);
+    }
+    if (!files) {
+        QMessageBox::warning(this, tr("Export Effect"), qs(files.error().message));
+        return;
+    }
+    m_info->setText(tr("Saved %1, .gif and .json in %2.").arg(qs(m_clip.info.id + ".png"), QDir::toNativeSeparators(dir)));
 }
 
 void PixelFxDialog::openDocument() {

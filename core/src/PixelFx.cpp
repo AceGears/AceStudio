@@ -1,5 +1,11 @@
 #include "acestudio/core/PixelFx.h"
 
+#include "acestudio/core/AnimCodec.h"
+#include "acestudio/core/FileUtil.h"
+#include "acestudio/core/PngCodec.h"
+
+#include <nlohmann/json.hpp>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -1793,6 +1799,37 @@ Result<Clip> render(const Options& opt) {
         clip.durations.push_back(static_cast<int>(std::lround(1000.0 / clip.info.fps)));
     }
     return clip;
+}
+
+Result<Files> writeFiles(const Clip& c, const Options& used, const std::filesystem::path& dir, bool overwrite) {
+    namespace fs = std::filesystem;
+    using nlohmann::json;
+    if (c.frames.empty()) return Error{ErrorCode::InvalidArgument, "The effect has no frames"};
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    Files out{dir / (c.info.id + ".png"), dir / (c.info.id + ".gif"), dir / (c.info.id + ".json")};
+    if (!overwrite)
+        for (const fs::path* p : {&out.png, &out.gif, &out.json})
+            if (fs::exists(*p, ec)) return Error{ErrorCode::IoError, p->string() + " already exists"};
+    const int n = c.info.size;
+    Image strip(n * static_cast<int>(c.frames.size()), n);
+    std::vector<AnimFrame> anim;
+    json frames = json::array();
+    for (std::size_t i = 0; i < c.frames.size(); ++i) {
+        strip.blit(c.frames[i], static_cast<int>(i) * n, 0);
+        anim.push_back({c.frames[i], c.durations[i]});
+        frames.push_back({{"x", static_cast<int>(i) * n}, {"y", 0}, {"w", n}, {"h", n}, {"duration", c.durations[i]}});
+    }
+    if (auto st = writePng(strip, out.png); !st) return st.error();
+    auto bytes = encodeGif(anim, c.info.loops ? 0 : 1);
+    if (!bytes) return bytes.error();
+    if (auto st = writeFileAtomic(out.gif, bytes.value()); !st) return st.error();
+    const json doc = {{"effect", c.info.id}, {"image", out.png.filename().string()}, {"frameWidth", n}, {"frameHeight", n}, {"fps", c.info.fps},
+                      {"loops", c.info.loops},   {"palette", c.info.palette},          {"glow", toString(used.glow)}, {"seed", used.seed},
+                      {"mirror", used.mirror},   {"frames", frames}};
+    const std::string text = doc.dump(2);
+    if (auto st = writeFileAtomic(out.json, std::vector<std::uint8_t>(text.begin(), text.end())); !st) return st.error();
+    return out;
 }
 
 } // namespace acestudio::pixelfx

@@ -15,6 +15,7 @@
 class QCheckBox;
 class QComboBox;
 class QLabel;
+class QLineEdit;
 class QPushButton;
 class QSpinBox;
 class QTimer;
@@ -34,9 +35,13 @@ private:
     void rebuild();         // render with the current options
     void showFrame();
     void openDocument();
+    void exportFiles();
+    void filter(const QString& text);
 
     OpenFn m_open;
     ::acestudio::pixelfx::Clip m_clip;
+    ::acestudio::pixelfx::Options m_used;   // what m_clip was rendered with
+    QString m_lastExportDir;
     int m_frame = 0;
     bool m_loading = false;
 
@@ -51,6 +56,8 @@ private:
     QComboBox* m_glow = nullptr;
     QCheckBox* m_mirror = nullptr;
     QPushButton* m_openButton = nullptr;
+    QPushButton* m_exportButton = nullptr;
+    QLineEdit* m_search = nullptr;
     QTimer* m_timer = nullptr;
     QTimer* m_debounce = nullptr;
 };

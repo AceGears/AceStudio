@@ -586,3 +586,34 @@ TEST_CASE("Lua makes a motion in every direction from drawn views", "[script][mo
     INFO(errorOf(r));
     CHECK(r);
 }
+
+TEST_CASE("Lua renders the code-made effects", "[script][pixelfx]") {
+    auto r = run(R"(
+        local list = ace.pixel_fx_list()
+        assert(#list >= 154, #list)
+        local byId = {}
+        for _, e in ipairs(list) do byId[e.id] = e end
+        assert(byId.explosion and byId.explosion.category == 'Explosions' and not byId.explosion.loops)
+        assert(byId.flame.loops)
+        local pals = ace.pixel_fx_palettes()
+        assert(#pals == 15 and pals[1] == 'gold')
+
+        local fx = ace.pixel_fx('explosion')
+        assert(#fx.frames == byId.explosion.frames and #fx.durations == #fx.frames)
+        assert(fx.frames[1].width == 64 and fx.frames[1].height == 64)
+        assert(fx.durations[1] == 50 and fx.fps == 20 and not fx.loops and fx.palette == 'fire')
+
+        local big = ace.pixel_fx('fireball', {size = 96, frames = 8, fps = 10, palette = 'ice', glow = 'none', mirror = true, seed = 3})
+        assert(#big.frames == 8 and big.frames[1].width == 96 and big.durations[1] == 100 and big.palette == 'ice')
+        -- The same seed gives the same pixels.
+        local again = ace.pixel_fx('fireball', {size = 96, frames = 8, fps = 10, palette = 'ice', glow = 'none', mirror = true, seed = 3})
+        for y = 0, 95, 5 do for x = 0, 95, 5 do assert(big.frames[4]:get(x, y) == again.frames[4]:get(x, y)) end end
+
+        assert(not pcall(ace.pixel_fx, 'no-such-effect'))
+        assert(not pcall(ace.pixel_fx, 'flame', {palette = 'nope'}))
+        assert(not pcall(ace.pixel_fx, 'flame', {glow = 'neon'}))
+        assert(not pcall(ace.pixel_fx, 'flame', {size = 4}))
+    )");
+    INFO(errorOf(r));
+    REQUIRE(r);
+}

@@ -1,9 +1,11 @@
 #include "acestudio/core/PixelFx.h"
+#include "acestudio/core/PngCodec.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
 #include <cstdint>
+#include <filesystem>
 #include <set>
 #include <string>
 #include <vector>
@@ -200,4 +202,28 @@ TEST_CASE("Mirror flips every frame left to right", "[pixelfx]") {
         for (int x = 0; x < f0.width(); ++x)
             if (f0.pixel(x, y).r == 255 && f0.pixel(x, y).g == 255 && f0.pixel(x, y).b == 255) (x >= f0.width() / 2 ? right : left)++;
     CHECK(right > left);
+}
+
+TEST_CASE("An effect is saved as a strip, a GIF and frame data", "[pixelfx]") {
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / "acestudio_pixelfx_files";
+    fs::remove_all(dir);
+    Options o;
+    o.id = "hit-spark";
+    o.seed = 4;
+    const Clip c = render(o).value();
+    auto files = writeFiles(c, o, dir, false);
+    REQUIRE(files);
+    CHECK(fs::file_size(files.value().png) > 100);
+    CHECK(fs::file_size(files.value().gif) > 100);
+    CHECK(files.value().json.filename() == "hit-spark.json");
+    // The strip holds every frame side by side, unchanged.
+    auto strip = readPng(files.value().png);
+    REQUIRE(strip);
+    REQUIRE(strip.value().width() == c.info.size * static_cast<int>(c.frames.size()));
+    CHECK(strip.value().copy({c.info.size * 3, 0, c.info.size, c.info.size}) == c.frames[3]);
+    // Nothing is replaced unless asked.
+    CHECK(!writeFiles(c, o, dir, false));
+    CHECK(writeFiles(c, o, dir, true));
+    fs::remove_all(dir);
 }

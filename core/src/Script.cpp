@@ -1,6 +1,7 @@
 #include "acestudio/core/Script.h"
 
 #include "acestudio/core/AssetFiles.h"
+#include "acestudio/core/PixelFx.h"
 #include "acestudio/core/BlendMode.h"
 #include "acestudio/core/AssetTools.h"
 #include "acestudio/core/Atlas.h"
@@ -1088,6 +1089,70 @@ void bind(sol::state_view lua, Runtime& rt) {
         return t;
     };
     // ---- 3D motion onto a sprite (ADR-ANIM-002): the motion library and retarget
+    // Effects made by code (PixelFx.h): ace.pixel_fx_list() and
+    // ace.pixel_fx(id, {size=, frames=, fps=, seed=, palette=, glow="dither"|"soft"|"none", mirror=}).
+    ace["pixel_fx_list"] = [](sol::this_state ts) {
+        sol::state_view lv(ts);
+        sol::table t = lv.create_table();
+        const auto& all = pixelfx::catalog();
+        for (std::size_t i = 0; i < all.size(); ++i) {
+            const pixelfx::Info& e = all[i];
+            sol::table row = lv.create_table();
+            row["id"] = e.id;
+            row["name"] = e.name;
+            row["category"] = e.category;
+            row["description"] = e.description;
+            row["size"] = e.size;
+            row["frames"] = e.frames;
+            row["fps"] = e.fps;
+            row["loops"] = e.loops;
+            row["palette"] = e.palette;
+            t[i + 1] = row;
+        }
+        return t;
+    };
+    ace["pixel_fx_palettes"] = [](sol::this_state ts) {
+        sol::state_view lv(ts);
+        sol::table t = lv.create_table();
+        const auto& names = pixelfx::paletteNames();
+        for (std::size_t i = 0; i < names.size(); ++i) t[i + 1] = names[i];
+        return t;
+    };
+    ace["pixel_fx"] = [](const std::string& id, sol::optional<sol::table> opts, sol::this_state ts) {
+        pixelfx::Options o;
+        o.id = id;
+        if (opts) {
+            const sol::table& t = *opts;
+            o.size = t["size"].get_or(0);
+            o.frames = t["frames"].get_or(0);
+            o.fps = t["fps"].get_or(0);
+            o.seed = static_cast<unsigned>(std::max(0, t["seed"].get_or(1)));
+            o.palette = t["palette"].get_or(std::string());
+            o.mirror = t["mirror"].get_or(false);
+            if (!pixelfx::glowFromString(t["glow"].get_or(std::string("dither")), o.glow)) fail("glow is \"dither\", \"soft\" or \"none\"");
+        }
+        // Refuse before rendering what would not fit in the script's memory.
+        if (const pixelfx::Info* info = pixelfx::find(id)) {
+            const std::size_t n = static_cast<std::size_t>(o.size ? std::clamp(o.size, 16, 256) : info->size);
+            ensureRoom(n * n * 4 * static_cast<std::size_t>(o.frames ? std::clamp(o.frames, 4, 120) : info->frames));
+        }
+        const pixelfx::Clip c = unwrap(pixelfx::render(o));
+        sol::state_view lv(ts);
+        sol::table frames = lv.create_table(), durations = lv.create_table();
+        for (std::size_t i = 0; i < c.frames.size(); ++i) {
+            frames[i + 1] = LImage{c.frames[i]};
+            durations[i + 1] = c.durations[i];
+        }
+        sol::table res = lv.create_table();
+        res["frames"] = frames;
+        res["durations"] = durations;
+        res["loops"] = c.info.loops;
+        res["fps"] = c.info.fps;
+        res["size"] = c.info.size;
+        res["palette"] = c.info.palette;
+        res["id"] = c.info.id;
+        return res;
+    };
     ace["motion_presets"] = [](sol::this_state ts) {
         sol::state_view lv(ts);
         sol::table t = lv.create_table();

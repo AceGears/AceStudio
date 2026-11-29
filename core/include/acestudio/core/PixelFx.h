@@ -19,6 +19,7 @@
 #include "acestudio/core/Image.h"
 #include "acestudio/core/Result.h"
 
+#include <filesystem>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -68,5 +69,14 @@ struct Clip {
 };
 
 Result<Clip> render(const Options& opt);
+
+// The files an effect is saved as: a strip PNG of all frames side by side, a
+// GIF, and a JSON with the frame rectangles, durations and the options used.
+struct Files {
+    std::filesystem::path png, gif, json;
+};
+// Writes <id>.png, <id>.gif and <id>.json into `dir` (created if missing).
+// Existing files are replaced only when `overwrite` is set.
+Result<Files> writeFiles(const Clip& clip, const Options& used, const std::filesystem::path& dir, bool overwrite);
 
 } // namespace acestudio::pixelfx
