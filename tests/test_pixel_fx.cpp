@@ -273,8 +273,11 @@ TEST_CASE("A long effect's sheet wraps onto rows no wider than 4096 px", "[pixel
     CHECK(sheet.value().copy({0, 128, 128, 128}) == c.frames[32]);
     CHECK(sheet.value().copy({128 * 7, 128, 128, 128}) == c.frames[39]);
     // The frame data says where each frame is.
-    std::ifstream in(files.value().json);
-    const auto doc = nlohmann::json::parse(in);
+    nlohmann::json doc;
+    {
+        std::ifstream in(files.value().json);   // closed before the folder is removed (Windows refuses otherwise)
+        doc = nlohmann::json::parse(in);
+    }
     CHECK(doc["columns"] == 32);
     CHECK(doc["rows"] == 2);
     CHECK(doc["frames"].size() == 40);
