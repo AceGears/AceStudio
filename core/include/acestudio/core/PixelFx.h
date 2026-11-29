@@ -58,6 +58,7 @@ struct Options {
     unsigned seed = 1;
     std::string palette;      // a ramp name; empty = the effect's own colours
     Glow glow = Glow::Dither;
+    bool mirror = false;      // flipped left to right (effects that travel point right by default)
 };
 
 struct Clip {

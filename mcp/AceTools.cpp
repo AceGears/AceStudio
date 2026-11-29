@@ -655,6 +655,7 @@ std::vector<Tool> aceStudioTools(const ToolEnv& envIn) {
                       {"seed", integer("Particle pattern (same seed, same animation)", 0, 1000000)},
                       {"palette", str("A palette name from pixel_fx_list (default: the effect's own colours)")},
                       {"glow", oneOf("Glow layer: dither keeps binary alpha (default), soft is semi-transparent, none", {"dither", "soft", "none"})},
+                      {"mirror", boolean("Flip left to right (effects that travel point right by default)")},
                       {"overwrite", kOverwrite}},
                      {"effect", "out"}),
                  writes(),
@@ -668,6 +669,7 @@ std::vector<Tool> aceStudioTools(const ToolEnv& envIn) {
                      b.opt("seed", "--seed");
                      b.opt("palette", "--palette");
                      b.opt("glow", "--glow");
+                     b.flag("mirror", "--mirror");
                      b.overwrite();
                      return fromCli(runCliConfirm(*envPtr, b.args, call));
                  }});

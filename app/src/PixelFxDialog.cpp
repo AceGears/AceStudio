@@ -2,6 +2,7 @@
 
 #include "QtBridge.h"
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QFormLayout>
@@ -109,6 +110,9 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
     m_glow->addItem(tr("Soft (see-through, for engines that blend)"), static_cast<int>(fx::Glow::Soft));
     m_glow->addItem(tr("None"), static_cast<int>(fx::Glow::None));
     form->addRow(tr("&Glow:"), m_glow);
+    m_mirror = new QCheckBox(tr("&Mirror (face left)"), this);
+    m_mirror->setToolTip(tr("Effects that travel (fireball, laser beam, stab ...) point right. Tick to flip them."));
+    form->addRow(QString(), m_mirror);
     auto* seedRow = new QHBoxLayout;
     m_seed = new QSpinBox(this);
     m_seed->setRange(0, 999999);
@@ -144,6 +148,7 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
     for (QSpinBox* s : {m_size, m_frames, m_fps, m_seed}) connect(s, &QSpinBox::valueChanged, this, later);
     connect(m_palette, &QComboBox::currentIndexChanged, this, later);
     connect(m_glow, &QComboBox::currentIndexChanged, this, later);
+    connect(m_mirror, &QCheckBox::toggled, this, later);
     if (first) m_tree->setCurrentItem(first);
 }
 
@@ -174,6 +179,7 @@ void PixelFxDialog::rebuild() {
     o.seed = static_cast<unsigned>(m_seed->value());
     o.palette = m_palette->currentData().toString().toStdString();
     o.glow = static_cast<fx::Glow>(m_glow->currentData().toInt());
+    o.mirror = m_mirror->isChecked();
     auto clip = fx::render(o);
     if (!clip) {
         m_timer->stop();

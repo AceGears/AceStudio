@@ -43,7 +43,7 @@ Clip make(const std::string& id, Glow glow = Glow::Dither, const std::string& pa
 
 TEST_CASE("The effect catalogue is consistent", "[pixelfx]") {
     const auto& list = catalog();
-    REQUIRE(list.size() >= 62);
+    REQUIRE(list.size() >= 104);
     std::set<std::string> ids, categories;
     for (const Info& i : list) {
         INFO(i.id);
@@ -54,7 +54,7 @@ TEST_CASE("The effect catalogue is consistent", "[pixelfx]") {
         CHECK(find(i.id) == &i);
         categories.insert(i.category);
     }
-    CHECK(categories.size() >= 10);
+    CHECK(categories.size() >= 11);
     CHECK(find("no-such-effect") == nullptr);
     CHECK(paletteRamp("no-such-palette").empty());
     for (const std::string& p : paletteNames()) CHECK(paletteRamp(p).size() == 6);
@@ -177,4 +177,27 @@ TEST_CASE("Size, length and speed can be chosen, within limits", "[pixelfx]") {
     CHECK(bad("firework-burst", 0, 0, 100, ""));
     CHECK(bad("nothing", 0, 0, 0, ""));
     CHECK(bad("flame", 0, 0, 0, "nope"));
+}
+
+TEST_CASE("Mirror flips every frame left to right", "[pixelfx]") {
+    Options o;
+    o.id = "fireball";
+    const Clip a = render(o).value();
+    o.mirror = true;
+    const Clip b = render(o).value();
+    REQUIRE(a.frames.size() == b.frames.size());
+    for (std::size_t f = 0; f < a.frames.size(); ++f) {
+        const int w = a.frames[f].width();
+        bool same = true;
+        for (int y = 0; y < a.frames[f].height() && same; ++y)
+            for (int x = 0; x < w && same; ++x) same = a.frames[f].pixel(x, y) == b.frames[f].pixel(w - 1 - x, y);
+        CHECK(same);
+    }
+    // The head is on the right unmirrored, on the left mirrored.
+    long right = 0, left = 0;
+    const Image& f0 = a.frames[0];
+    for (int y = 0; y < f0.height(); ++y)
+        for (int x = 0; x < f0.width(); ++x)
+            if (f0.pixel(x, y).r == 255 && f0.pixel(x, y).g == 255 && f0.pixel(x, y).b == 255) (x >= f0.width() / 2 ? right : left)++;
+    CHECK(right > left);
 }

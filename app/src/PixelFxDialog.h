@@ -12,6 +12,7 @@
 #include <functional>
 #include <vector>
 
+class QCheckBox;
 class QComboBox;
 class QLabel;
 class QPushButton;
@@ -48,6 +49,7 @@ private:
     QSpinBox* m_seed = nullptr;
     QComboBox* m_palette = nullptr;
     QComboBox* m_glow = nullptr;
+    QCheckBox* m_mirror = nullptr;
     QPushButton* m_openButton = nullptr;
     QTimer* m_timer = nullptr;
     QTimer* m_debounce = nullptr;

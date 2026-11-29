@@ -73,12 +73,12 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
 
 ### Added
 - **Effect Generator: pixel effects made by code** (Animation › Effect Generator;
-  `acestudio-cli fx list|render`; MCP `pixel_fx_list`, `pixel_fx`). 62 effects in 10 categories
-  (explosions, fire, magic, ice, lightning, water, weather and nature, combat, pickups, sci-fi), with no AI
+  `acestudio-cli fx list|render`; MCP `pixel_fx_list`, `pixel_fx`). 104 effects in 11 categories
+  (explosions, fire, magic, ice, lightning, water, weather and nature, combat, pickups, emotes, sci-fi), with no AI
   model and no source image. Each frame moves particles, snaps them to whole pixels, colours them
   from a six-colour ramp and fades them by dropping pixels in an ordered pattern, so alpha stays
   0 or 255 and no colour is invented. Choose the size (16-256 px), length, speed, one of 15 colour
-  ramps, the glow (dithered, soft or none) and a seed; the same seed gives the same animation.
+  ramps, the glow (dithered, soft or none), mirroring (effects that travel point right) and a seed; the same seed gives the same animation.
   Looping effects close seamlessly; one-shots end empty. The dialog is CI-verified only (not yet
   run on the test PC).
 - **Editable rigs saved with the project** (Rig panel; Animation › Auto-Rig Current Layer;

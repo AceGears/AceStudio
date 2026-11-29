@@ -84,7 +84,7 @@ const char* kUsageText =
     "                                  area check doubts are listed\n"
     "  fx list                         Effects made by code (explosions, magic, weather ...), by category\n"
     "  fx render <id|all> --out <folder> [--size 16-256] [--frames 4-120] [--fps 4-60] [--seed N]\n"
-    "          [--palette gold|fire|ice|magic|...] [--glow dither|soft|none]\n"
+    "          [--palette gold|fire|ice|magic|...] [--glow dither|soft|none] [--mirror]\n"
     "                                  Generates the effect: strip PNG + GIF + frame data JSON\n"
     "  effect <sprite.png> --out <folder> [--effect auto|fire|water|sway|flag|smoke|pulse] [--style campfire|torch|furnace|raging|magic] [--frames 8]\n"
     "         [--ms 90] [--amount 1] [--seed 1]\n"
@@ -195,7 +195,7 @@ std::optional<Args> parseArgs(int argc, char** argv, std::string& err) {
         else if (s == "--trim" || s == "--merge-duplicates" || s == "--pot" || s == "--yes" || s == "--cpu" || s == "--rotate" ||
                  s == "--no-outline" || s == "--no-merge" || s == "--square" || s == "--keep-empty" || s == "--no-bob" ||
                  s == "--remove" || s == "--dry-run" || s == "--global" || s == "--lighting" || s == "--collision" || s == "--show-grid" ||
-                 s == "--perspective" || s == "--travel" || s == "--no-loop" || s == "--bake" || s == "--absolute-arms" || s == "--no-mirror" || s == "--loop-back" || s == "--closed" ||
+                 s == "--perspective" || s == "--travel" || s == "--no-loop" || s == "--bake" || s == "--absolute-arms" || s == "--no-mirror" || s == "--mirror" || s == "--loop-back" || s == "--closed" ||
                  s == "--smooth")
             a.flags.insert(s.substr(2));
         else if (s == "-h" || s == "--help") { a.positional = {"help"}; return a; }

@@ -1527,6 +1527,8 @@ void plasmaBall(Painter& p, double t, const Ctx& o) {
     for (int k = -2; k <= 2; ++k) p.dot(std::cos(kPi * 0.75 + k * 0.08) * r * 0.82, std::sin(kPi * 0.75 + k * 0.08) * r * 0.82, kWhite);
 }
 
+#include "PixelFxSet2.inc"
+
 struct Entry {
     Info info;
     Fn fn;
@@ -1543,12 +1545,18 @@ const std::vector<Entry>& entries() {
         {{"debris-burst", "Debris burst", "Explosions", "Rocks thrown up from the ground with a puff of dust.", 64, 20, 20, false, "dust"}, debrisBurst, "dust"},
         {{"smoke-column", "Smoke column", "Explosions", "Smoke rising in a widening, drifting column.", 64, 24, 12, true, "smoke"}, smokeColumn, "smoke"},
         {{"spark-fountain", "Spark fountain", "Explosions", "A steady fountain of sparks that arc and fall.", 64, 20, 20, true, "gold"}, sparkFountain, "gold"},
+        {{"mushroom-cloud", "Mushroom cloud", "Explosions", "A huge blast: a rising stem and a spreading cap that cool to smoke.", 96, 36, 16, false, "fire"}, mushroomCloud, "fire"},
+        {{"cluster-pops", "Cluster of pops", "Explosions", "Small bursts going off one after another across the frame.", 64, 26, 20, false, "fire"}, clusterPops, "fire"},
+        {{"ground-crack", "Ground crack", "Explosions", "Glowing cracks race out across the ground and cool.", 64, 26, 20, false, "smoke"}, groundCrack, "fire"},
         {{"flame", "Flame", "Fire", "A standing flame with a bright core and rising sparks.", 48, 16, 14, true, "fire"}, flame, "fire"},
         {{"embers", "Embers", "Fire", "Embers drifting up across the whole frame.", 64, 24, 14, true, "fire"}, embers, "fire"},
         {{"fire-pillar", "Fire pillar", "Fire", "A column of fire erupts from the ground and dies down.", 64, 28, 20, false, "fire"}, firePillar, "fire"},
         {{"fire-ring", "Ring of fire", "Fire", "A ring of flames spreads along the ground.", 64, 24, 20, false, "fire"}, fireRing, "fire"},
         {{"fireball", "Fireball", "Fire", "A fireball in flight, its tail streaming behind (flies right).", 64, 12, 20, true, "fire"}, fireball, "fire"},
         {{"meteor-impact", "Meteor impact", "Fire", "A meteor streaks in and explodes.", 64, 34, 20, false, "fire"}, meteorImpact, "fire"},
+        {{"candle", "Candle", "Fire", "A candle flame leaning in a slight draught.", 32, 12, 10, true, "fire"}, candle, "fire"},
+        {{"lava-bubbles", "Lava", "Fire", "A pool of lava with bubbles that swell and burst.", 64, 24, 12, true, "fire"}, lavaBubbles, "fire"},
+        {{"flame-wave", "Wave of flame", "Fire", "A wall of fire sweeps across the ground (moves right).", 64, 22, 20, false, "fire"}, flameWave, "fire"},
         {{"magic-burst", "Magic burst", "Magic", "A ring of force with twinkling motes.", 64, 20, 20, false, "magic"}, magicBurst, "pink"},
         {{"heal-aura", "Healing aura", "Magic", "A pulsing circle on the ground with rising plus signs.", 64, 24, 14, true, "heal"}, healAura, "heal"},
         {{"portal", "Portal", "Magic", "An upright gateway with matter spiralling into it.", 64, 24, 16, true, "magic"}, portal, "magic"},
@@ -1562,25 +1570,42 @@ const std::vector<Entry>& entries() {
         {{"holy-light", "Holy light", "Magic", "Shafts of light falling on a spot, with drifting motes.", 64, 24, 12, true, "gold"}, holyLight, "gold"},
         {{"buff-up", "Buff", "Magic", "Arrows rising: a stat goes up.", 48, 18, 14, true, "heal"}, buffUp, "heal"},
         {{"debuff-down", "Debuff", "Magic", "Arrows sinking: a stat goes down.", 48, 18, 14, true, "blood"}, debuffDown, "blood"},
+        {{"orbiting-orbs", "Orbiting orbs", "Magic", "Three orbs circling, each with a tail.", 64, 18, 16, true, "magic"}, orbitingOrbs, "magic"},
+        {{"spell-rings", "Spell rings", "Magic", "Rings rising around a caster.", 64, 18, 14, true, "ice"}, spellRings, "ice"},
+        {{"star-fall", "Falling stars", "Magic", "Stars streaking down at a slant.", 64, 20, 16, true, "gold"}, starFall, "gold"},
+        {{"shadow-tendrils", "Shadow tendrils", "Magic", "Dark tendrils swaying up out of a pool of shadow.", 64, 24, 12, true, "magic"}, shadowTendrils, "magic"},
+        {{"power-aura", "Power aura", "Magic", "Flames climbing the outline of a figure; the middle stays clear.", 64, 12, 16, true, "gold"}, powerAura, "gold"},
         {{"ice-shatter", "Ice shatter", "Ice", "Shards tumble outwards and fall.", 64, 22, 20, false, "ice"}, iceShatter, "ice"},
         {{"frost-nova", "Frost nova", "Ice", "A freezing ring spreads along the ground, raising crystals.", 64, 22, 20, false, "ice"}, frostNova, "ice"},
         {{"ice-spikes", "Ice spikes", "Ice", "Spikes of ice burst out of the ground, from the middle outwards.", 64, 24, 20, false, "ice"}, iceSpikes, "ice"},
         {{"snowflake-burst", "Snowflake burst", "Ice", "Turning snowflakes fly out and drift down.", 64, 22, 20, false, "snow"}, snowflakeBurst, "snow"},
+        {{"blizzard", "Blizzard", "Ice", "Snow driven hard across the frame.", 64, 12, 20, true, "snow"}, blizzard, "snow"},
+        {{"ice-crystal", "Ice crystal", "Ice", "A crystal with a sheen crossing it and glints on its points.", 48, 20, 12, true, "ice"}, iceCrystal, "ice"},
+        {{"frost-breath", "Frost breath", "Ice", "A cone of freezing mist (blows right).", 64, 20, 20, false, "ice"}, frostBreath, "ice"},
         {{"lightning-strike", "Lightning strike", "Lightning", "A leader comes down, the bolt flashes, flickers and fades.", 64, 18, 20, false, "storm"}, lightningStrike, "storm"},
         {{"electric-orb", "Electric orb", "Lightning", "A bright core throwing short arcs.", 48, 16, 16, true, "storm"}, electricOrb, "storm"},
         {{"chain-lightning", "Chain lightning", "Lightning", "A crackling arc held between two points.", 64, 12, 16, true, "storm"}, chainLightning, "storm"},
+        {{"static-sparks", "Static sparks", "Lightning", "Small sparks crackling here and there.", 48, 12, 16, true, "storm"}, staticSparks, "storm"},
+        {{"storm-cloud", "Storm cloud", "Lightning", "A dark cloud with rain and a bolt now and then.", 64, 16, 12, true, "smoke"}, stormCloud, "storm"},
         {{"splash", "Splash", "Water", "A jet jumps up, drops arc away and ripples spread.", 64, 20, 20, false, "water"}, splash, "water"},
         {{"rain", "Rain", "Water", "Slanting rain that breaks on the ground.", 64, 12, 20, true, "water"}, rain, "water"},
         {{"bubbles", "Bubbles", "Water", "Bubbles wobble upwards and pop.", 64, 28, 14, true, "water"}, bubbles, "water"},
         {{"geyser", "Geyser", "Water", "A jet of water shoots up, sprays and drops back.", 64, 28, 20, false, "water"}, geyser, "water"},
         {{"ripples", "Ripples", "Water", "Rings spreading on still water.", 64, 18, 12, true, "water"}, ripples, "water"},
         {{"drip", "Drip", "Water", "A drop swells, falls and breaks.", 48, 20, 14, true, "water"}, drip, "water"},
+        {{"waterfall", "Waterfall", "Water", "A sheet of falling water with foam and mist.", 64, 12, 14, true, "water"}, waterfall, "water"},
+        {{"fountain", "Fountain", "Water", "Jets of water arcing up and falling back.", 64, 20, 20, true, "water"}, sparkFountain, "water"},
+        {{"puddle-drops", "Drops on water", "Water", "Raindrops landing and spreading rings.", 64, 25, 14, true, "water"}, puddleDrops, "water"},
         {{"snow", "Snow", "Weather and nature", "Near and far snowflakes drifting down.", 64, 28, 12, true, "snow"}, snow, "snow"},
         {{"leaves", "Falling leaves", "Weather and nature", "Leaves swaying down on the wind.", 64, 28, 12, true, "autumn"}, leaves, "autumn"},
         {{"fireflies", "Fireflies", "Weather and nature", "Wandering lights that glow and dim.", 64, 32, 12, true, "toxic"}, fireflies, "toxic"},
         {{"petals", "Falling petals", "Weather and nature", "Blossom petals swaying down.", 64, 28, 12, true, "pink"}, leaves, "pink"},
         {{"wind-gust", "Wind gust", "Weather and nature", "Streaks of wind crossing the frame, some curling.", 64, 20, 16, true, "snow"}, windGust, "snow"},
         {{"stars-twinkle", "Twinkling stars", "Weather and nature", "A night sky of faint and bright stars.", 64, 24, 10, true, "snow"}, starsTwinkle, "snow"},
+        {{"fog-drift", "Drifting fog", "Weather and nature", "Thin banks of fog sliding past.", 64, 32, 10, true, "snow"}, fogDrift, "snow"},
+        {{"aurora", "Aurora", "Weather and nature", "Curtains of light rippling in the sky.", 96, 32, 10, true, "heal"}, aurora, "magic"},
+        {{"shooting-star", "Shooting star", "Weather and nature", "A star crosses the sky and leaves dust behind.", 64, 18, 20, false, "snow"}, shootingStar, "snow"},
+        {{"dust-motes", "Dust motes", "Weather and nature", "Specks floating in still air.", 64, 32, 10, true, "dust"}, dustMotes, "dust"},
         {{"hit-spark", "Hit spark", "Combat", "A star and streaks at the point of impact.", 48, 9, 24, false, "gold"}, hitSpark, "gold"},
         {{"slash", "Slash", "Combat", "A crescent sweep with a bright cutting edge.", 64, 10, 24, false, "steel"}, slash, "steel"},
         {{"poison-cloud", "Poison cloud", "Combat", "A churning cloud with rising bubbles.", 64, 24, 12, true, "toxic"}, poisonCloud, "toxic"},
@@ -1589,14 +1614,33 @@ const std::vector<Entry>& entries() {
         {{"shield-break", "Shield break", "Combat", "A bubble cracks and its pieces fly apart.", 64, 22, 20, false, "ice"}, shieldBreak, "ice"},
         {{"muzzle-flash", "Muzzle flash", "Combat", "A gun's flash and a wisp of smoke (fires right).", 48, 10, 24, false, "fire"}, muzzleFlash, "fire"},
         {{"impact-ring", "Impact ring", "Combat", "A ring bursts outwards from a heavy hit.", 64, 14, 24, false, "gold"}, impactRing, "gold"},
+        {{"cross-slash", "Cross slash", "Combat", "Two cuts crossing, then sparks.", 64, 14, 24, false, "steel"}, crossSlash, "steel"},
+        {{"stab", "Stab", "Combat", "A straight thrust (to the right).", 64, 9, 24, false, "steel"}, stab, "steel"},
+        {{"block-spark", "Block", "Combat", "A guard flashes and sparks spray off it.", 48, 11, 24, false, "gold"}, blockSpark, "gold"},
+        {{"bullet-impact", "Bullet impact", "Combat", "A shot hits the ground: dust, chips and sparks.", 48, 12, 24, false, "dust"}, bulletImpact, "gold"},
         {{"sparkle", "Sparkle", "Pickups", "Stars twinkling over an item.", 32, 16, 12, true, "gold"}, sparkle, "gold"},
         {{"coin-burst", "Coin burst", "Pickups", "Spinning coins jump up and fall.", 64, 22, 20, false, "gold"}, coinBurst, "gold"},
         {{"heart-pop", "Heart", "Pickups", "A heart pops up, floats and fades.", 48, 22, 20, false, "pink"}, heartPop, "pink"},
         {{"pickup-ring", "Pickup ring", "Pickups", "A ring closes and lifts as an item is taken.", 48, 16, 20, false, "gold"}, pickupRing, "gold"},
         {{"confetti", "Confetti", "Pickups", "Paper flakes shot up, turning as they fall.", 64, 26, 20, false, "ice"}, confetti, "pink"},
+        {{"coin-spin", "Spinning coin", "Pickups", "A coin turning on the spot.", 32, 12, 12, true, "gold"}, coinSpin, "gold"},
+        {{"gem-glint", "Gem", "Pickups", "A cut gem with a sheen and a glint.", 32, 20, 12, true, "ice"}, gemGlint, "ice"},
+        {{"star-collect", "Star collected", "Pickups", "A star pops up and bursts into sparks.", 48, 20, 20, false, "gold"}, starCollect, "gold"},
+        {{"exp-orbs", "Experience orbs", "Pickups", "Orbs curve in to one point and are absorbed.", 64, 24, 20, false, "heal"}, expOrbs, "heal"},
+        {{"chest-glow", "Treasure glow", "Pickups", "Rays fanning up from an opened chest.", 64, 16, 12, true, "gold"}, chestGlow, "gold"},
+        {{"alert", "Alert", "Emotes", "An exclamation mark pops up and shakes.", 48, 16, 20, false, "fire"}, alertMark, "fire"},
+        {{"sleep", "Sleeping", "Emotes", "Z's drifting up, growing as they go.", 48, 24, 10, true, "snow"}, sleepZ, "snow"},
+        {{"music-notes", "Music notes", "Emotes", "Notes floating up and swaying.", 48, 24, 12, true, "ice"}, musicNotes, "pink"},
+        {{"sweat-drops", "Sweat drops", "Emotes", "Drops flying off a worried head.", 48, 12, 20, false, "water"}, sweatDrops, "water"},
         {{"laser-beam", "Laser beam", "Sci-fi", "A beam charges, fires across the frame and thins out (fires right).", 64, 18, 20, false, "pink"}, laserBeam, "pink"},
         {{"warp-in", "Warp in", "Sci-fi", "Rows of light slide together into a figure, flash and fade.", 64, 24, 20, false, "ice"}, warpIn, "ice"},
         {{"plasma-ball", "Plasma ball", "Sci-fi", "A sphere with currents and filaments inside.", 64, 16, 14, true, "magic"}, plasmaBall, "magic"},
+        {{"rocket-thrust", "Rocket thrust", "Sci-fi", "An engine's exhaust with shock diamonds (points down).", 48, 8, 20, true, "fire"}, rocketThrust, "fire"},
+        {{"hologram-scan", "Hologram scan", "Sci-fi", "A panel of scan lines drawn by a bright bar, with glitches.", 64, 16, 14, true, "ice"}, hologramScan, "ice"},
+        {{"emp-pulse", "EMP pulse", "Sci-fi", "Rings of crackling arcs spread from a flash.", 64, 18, 20, false, "storm"}, empPulse, "storm"},
+        {{"glitch-blocks", "Glitch", "Sci-fi", "Blocks and tearing lines flickering.", 64, 12, 14, true, "pink"}, glitchBlocks, "ice"},
+        {{"tractor-beam", "Tractor beam", "Sci-fi", "A cone of light with rings climbing it.", 64, 18, 14, true, "heal"}, tractorBeam, "heal"},
+        {{"radar-ping", "Radar", "Sci-fi", "A sweeping arm lights contacts as it passes.", 64, 24, 12, true, "heal"}, radarPing, "heal"},
     };
     return list;
 }
@@ -1687,7 +1731,14 @@ Result<Clip> render(const Options& opt) {
         Painter p(o.size);
         o.frame = f;
         entry->fn(p, static_cast<double>(f) / o.frames, o);
-        clip.frames.push_back(p.finish(opt.glow));
+        Image frame = p.finish(opt.glow);
+        if (opt.mirror) {   // face the other way
+            Image flipped(frame.width(), frame.height());
+            for (int y = 0; y < frame.height(); ++y)
+                for (int x = 0; x < frame.width(); ++x) flipped.setPixel(frame.width() - 1 - x, y, frame.pixel(x, y));
+            frame = std::move(flipped);
+        }
+        clip.frames.push_back(std::move(frame));
         clip.durations.push_back(static_cast<int>(std::lround(1000.0 / clip.info.fps)));
     }
     return clip;

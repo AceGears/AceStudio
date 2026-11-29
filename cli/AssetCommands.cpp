@@ -434,6 +434,7 @@ int cmdFx(const Args& a, Output& out) {
     o.fps = optInt(a, "fps").value_or(0);
     o.seed = static_cast<unsigned>(optInt(a, "seed").value_or(1));
     o.palette = a.opt("palette").value_or("");
+    o.mirror = a.flags.count("mirror") > 0;
     if (auto g = a.opt("glow"); g && !pixelfx::glowFromString(*g, o.glow)) return out.fail(kUsage, "fx render: --glow expects dither, soft or none");
     std::vector<std::string> ids;
     if (a.positional[2] == "all")
@@ -466,7 +467,7 @@ int cmdFx(const Args& a, Output& out) {
         if (!bytes) return out.fail(bytes.error());
         if (auto st = writeFileAtomic(gif, bytes.value()); !st) return out.fail(st.error());
         const json doc = {{"effect", id}, {"image", png.filename().string()}, {"frameWidth", n}, {"frameHeight", n}, {"fps", c.info.fps},
-                          {"loops", c.info.loops}, {"palette", c.info.palette}, {"glow", pixelfx::toString(o.glow)}, {"seed", o.seed},
+                          {"loops", c.info.loops}, {"palette", c.info.palette}, {"glow", pixelfx::toString(o.glow)}, {"seed", o.seed}, {"mirror", o.mirror},
                           {"frames", frames}};
         const std::string text = doc.dump(2);
         if (auto st = writeFileAtomic(meta, std::vector<std::uint8_t>(text.begin(), text.end())); !st) return out.fail(st.error());
