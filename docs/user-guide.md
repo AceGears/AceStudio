@@ -323,6 +323,11 @@ nature, combat, pickups, emotes, sci-fi) and it plays in the preview.
 
 Type in **Search effects** to narrow the list by name, category or description.
 
+Under the preview, **Pause** stops on a frame and the slider steps through the frames (dragging it
+pauses); while paused, changing an option keeps the same frame so the two can be compared.
+**Backdrop** shows the effect on dark, light, grey or a checkerboard. Only the preview changes:
+the effect always has a transparent background.
+
 **Open as Animation** opens the frames as a document with one tag, ready to edit or export.
 **Export…** saves a sheet PNG, a GIF and the frame data (JSON) straight into a folder; it asks
 before replacing files. The sheet is one row of frames; when that would be wider than 4096 px

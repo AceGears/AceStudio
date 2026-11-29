@@ -1,8 +1,9 @@
 #pragma once
 
 // Animation > Effect Generator: pixel effects made by code (core/PixelFx.h).
-// Pick an effect, change its size, length, colours and seed, watch it play,
-// and open it as an animation document.
+// Pick an effect, change its size, length, colours and seed, watch it play
+// (or pause and step through it, on a dark or light backdrop), and open it as
+// an animation document.
 
 #include "acestudio/core/Document.h"
 #include "acestudio/core/PixelFx.h"
@@ -17,6 +18,7 @@ class QComboBox;
 class QLabel;
 class QLineEdit;
 class QPushButton;
+class QSlider;
 class QSpinBox;
 class QTimer;
 class QTreeWidget;
@@ -33,7 +35,9 @@ private:
     QString currentId() const;
     void effectChanged();   // a new effect: its own size, length and speed
     void rebuild();         // render with the current options
-    void showFrame();
+    void drawFrame();       // the current frame on the chosen backdrop; keeps playing if playing
+    void nextFrame();
+    void setPlaying(bool on);
     void openDocument();
     void exportFiles();
     void filter(const QString& text);
@@ -44,10 +48,15 @@ private:
     QString m_lastExportDir;
     int m_frame = 0;
     bool m_loading = false;
+    bool m_playing = true;
 
     QTreeWidget* m_tree = nullptr;
     QLabel* m_preview = nullptr;
     QLabel* m_info = nullptr;
+    QPushButton* m_playButton = nullptr;
+    QSlider* m_scrub = nullptr;
+    QLabel* m_frameLabel = nullptr;
+    QComboBox* m_backdrop = nullptr;
     QSpinBox* m_size = nullptr;
     QSpinBox* m_frames = nullptr;
     QSpinBox* m_fps = nullptr;

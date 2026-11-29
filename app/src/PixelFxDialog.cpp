@@ -17,6 +17,8 @@
 #include <QPixmap>
 #include <QPushButton>
 #include <QRandomGenerator>
+#include <QSignalBlocker>
+#include <QSlider>
 #include <QSpinBox>
 #include <QTimer>
 #include <QTreeWidget>
@@ -81,6 +83,33 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
     m_preview->setProperty("card", true);
     m_preview->setAccessibleName(tr("Effect preview"));
     right->addWidget(m_preview, 1);
+    // Pause, step through the frames, and judge the effect on the kind of
+    // background the game has.
+    auto* transport = new QHBoxLayout;
+    m_playButton = new QPushButton(tr("Pause"), this);
+    m_playButton->setAccessibleName(tr("Play or pause the preview"));
+    m_playButton->setToolTip(tr("Pause the preview to look at one frame; drag the slider to step through the frames."));
+    transport->addWidget(m_playButton);
+    m_scrub = new QSlider(Qt::Horizontal, this);
+    m_scrub->setAccessibleName(tr("Frame"));
+    m_scrub->setPageStep(1);
+    m_scrub->setToolTip(tr("The frame shown. Dragging pauses the preview."));
+    transport->addWidget(m_scrub, 1);
+    m_frameLabel = new QLabel(this);
+    m_frameLabel->setMinimumWidth(56);
+    transport->addWidget(m_frameLabel);
+    auto* backdropLabel = new QLabel(tr("Back&drop:"), this);
+    m_backdrop = new QComboBox(this);
+    m_backdrop->setAccessibleName(tr("Preview backdrop"));
+    m_backdrop->addItem(tr("Dark"), 0);
+    m_backdrop->addItem(tr("Light"), 1);
+    m_backdrop->addItem(tr("Grey"), 2);
+    m_backdrop->addItem(tr("Checkerboard"), 3);
+    m_backdrop->setToolTip(tr("Only the preview changes: the effect itself always has a transparent background."));
+    backdropLabel->setBuddy(m_backdrop);
+    transport->addWidget(backdropLabel);
+    transport->addWidget(m_backdrop);
+    right->addLayout(transport);
     m_info = new QLabel(this);
     m_info->setWordWrap(true);
     m_info->setProperty("role", "muted");
@@ -171,7 +200,7 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
 
     m_timer = new QTimer(this);
     m_timer->setSingleShot(true);
-    connect(m_timer, &QTimer::timeout, this, &PixelFxDialog::showFrame);
+    connect(m_timer, &QTimer::timeout, this, &PixelFxDialog::nextFrame);
     // Typing in a spin box renders once it settles, not on every digit.
     m_debounce = new QTimer(this);
     m_debounce->setSingleShot(true);
@@ -187,6 +216,14 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
     connect(m_mirror, &QCheckBox::toggled, this, later);
     connect(m_outline, &QCheckBox::toggled, this, later);
     connect(m_angle, &QComboBox::currentIndexChanged, this, later);
+    connect(m_playButton, &QPushButton::clicked, this, [this] { setPlaying(!m_playing); });
+    connect(m_scrub, &QSlider::valueChanged, this, [this](int value) {
+        if (value == m_frame) return;   // set by the preview itself
+        m_frame = value;
+        setPlaying(false);
+        drawFrame();
+    });
+    connect(m_backdrop, &QComboBox::currentIndexChanged, this, [this] { drawFrame(); });
     if (first) m_tree->setCurrentItem(first);
 }
 
@@ -205,6 +242,7 @@ void PixelFxDialog::effectChanged() {
     m_frames->setValue(info->frames);
     m_fps->setValue(info->fps);
     m_loading = false;
+    m_frame = 0;
     rebuild();
 }
 
@@ -242,31 +280,62 @@ void PixelFxDialog::rebuild() {
                         .arg(m_clip.info.size)
                         .arg(seconds, 0, 'f', 1)
                         .arg(m_clip.info.loops ? tr("a seamless loop") : tr("plays once and ends empty")));
-    m_frame = 0;
-    showFrame();
+    // Paused: stay on the frame being looked at, so options can be compared on it.
+    if (m_playing) m_frame = 0;
+    drawFrame();
 }
 
-void PixelFxDialog::showFrame() {
+void PixelFxDialog::setPlaying(bool on) {
+    m_playing = on;
+    m_playButton->setText(on ? tr("Pause") : tr("Play"));
+    if (on) drawFrame();   // restarts the frame timer
+    else m_timer->stop();
+}
+
+void PixelFxDialog::nextFrame() {
     if (m_clip.frames.empty()) return;
-    if (m_frame >= static_cast<int>(m_clip.frames.size())) m_frame = 0;
+    m_frame = (m_frame + 1) % static_cast<int>(m_clip.frames.size());
+    drawFrame();
+}
+
+void PixelFxDialog::drawFrame() {
+    if (m_clip.frames.empty()) return;
+    const int count = static_cast<int>(m_clip.frames.size());
+    m_frame = std::clamp(m_frame, 0, count - 1);
     const Image& f = m_clip.frames[static_cast<std::size_t>(m_frame)];
-    // Whole-number zoom on a dark backdrop, where effects are judged.
     const int room = std::max(1, std::min(m_preview->width(), m_preview->height()) - 8);
     const int scale = room / std::max(1, f.width());
     // Whole pixels when it fits; an effect larger than the preview is shrunk to fit.
     const QImage q = scale >= 1 ? toQImage(f).scaled(f.width() * scale, f.height() * scale, Qt::KeepAspectRatio, Qt::FastTransformation)
                                 : toQImage(f).scaled(room, room, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     QPixmap pm(q.size());
-    pm.fill(QColor(22, 20, 34));
     QPainter painter(&pm);
+    switch (m_backdrop->currentData().toInt()) {
+    case 1: painter.fillRect(pm.rect(), QColor(232, 236, 240)); break;
+    case 2: painter.fillRect(pm.rect(), QColor(128, 128, 128)); break;
+    case 3: {
+        const int cell = 8;
+        for (int y = 0; y < pm.height(); y += cell)
+            for (int x = 0; x < pm.width(); x += cell)
+                painter.fillRect(x, y, cell, cell, ((x / cell + y / cell) & 1) ? QColor(160, 160, 160) : QColor(204, 204, 204));
+        break;
+    }
+    default: painter.fillRect(pm.rect(), QColor(22, 20, 34)); break;
+    }
     painter.drawImage(0, 0, q);
     painter.end();
     m_preview->setPixmap(pm);
+    {
+        const QSignalBlocker quiet(m_scrub);   // the preview moves the slider; only the user pauses with it
+        m_scrub->setRange(0, count - 1);
+        m_scrub->setValue(m_frame);
+    }
+    m_frameLabel->setText(tr("%1 / %2").arg(m_frame + 1).arg(count));
+    if (!m_playing) return;
     const int ms = std::max(10, m_clip.durations[static_cast<std::size_t>(m_frame)]);
     // A one-shot rests for a moment before it replays.
-    const bool last = m_frame + 1 == static_cast<int>(m_clip.frames.size());
+    const bool last = m_frame + 1 == count;
     m_timer->start(last && !m_clip.info.loops ? std::max(ms, 500) : ms);
-    ++m_frame;
 }
 
 void PixelFxDialog::filter(const QString& text) {
