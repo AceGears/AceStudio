@@ -1852,6 +1852,8 @@ Result<Clip> render(const Options& opt) {
         if (opt.fps < 4 || opt.fps > 60) return Error{ErrorCode::InvalidArgument, "Effect speed must be 4 to 60 frames per second"};
         clip.info.fps = opt.fps;
     }
+    if (opt.angle != 0 && opt.angle != 90 && opt.angle != 180 && opt.angle != 270)
+        return Error{ErrorCode::InvalidArgument, "Effect angle must be 0, 90, 180 or 270 degrees"};
     Ctx o;
     o.seed = opt.seed;
     o.size = clip.info.size;
@@ -1877,10 +1879,27 @@ Result<Clip> render(const Options& opt) {
                 for (int x = 0; x < frame.width(); ++x) flipped.setPixel(frame.width() - 1 - x, y, frame.pixel(x, y));
             frame = std::move(flipped);
         }
+        if (opt.angle) {   // quarter turns clockwise: every pixel moves, none changes
+            const int n = frame.width();
+            Image turned(n, n);
+            for (int y = 0; y < n; ++y)
+                for (int x = 0; x < n; ++x) {
+                    int tx = x, ty = y;
+                    if (opt.angle == 90) tx = n - 1 - y, ty = x;
+                    else if (opt.angle == 180) tx = n - 1 - x, ty = n - 1 - y;
+                    else tx = y, ty = n - 1 - x;
+                    turned.setPixel(tx, ty, frame.pixel(x, y));
+                }
+            frame = std::move(turned);
+        }
         clip.frames.push_back(std::move(frame));
         clip.durations.push_back(static_cast<int>(std::lround(1000.0 / clip.info.fps)));
     }
     return clip;
+}
+
+int sheetColumns(int frameSize, int frameCount) noexcept {
+    return std::clamp(kSheetMaxWidth / std::max(1, frameSize), 1, std::max(1, frameCount));
 }
 
 Result<Files> writeFiles(const Clip& c, const Options& used, const std::filesystem::path& dir, bool overwrite) {
@@ -1894,13 +1913,17 @@ Result<Files> writeFiles(const Clip& c, const Options& used, const std::filesyst
         for (const fs::path* p : {&out.png, &out.gif, &out.json})
             if (fs::exists(*p, ec)) return Error{ErrorCode::IoError, p->string() + " already exists"};
     const int n = c.info.size;
-    Image strip(n * static_cast<int>(c.frames.size()), n);
+    const int count = static_cast<int>(c.frames.size());
+    const int columns = sheetColumns(n, count), rows = (count + columns - 1) / columns;
+    Image strip(n * columns, n * rows);
     std::vector<AnimFrame> anim;
     json frames = json::array();
-    for (std::size_t i = 0; i < c.frames.size(); ++i) {
-        strip.blit(c.frames[i], static_cast<int>(i) * n, 0);
-        anim.push_back({c.frames[i], c.durations[i]});
-        frames.push_back({{"x", static_cast<int>(i) * n}, {"y", 0}, {"w", n}, {"h", n}, {"duration", c.durations[i]}});
+    for (int i = 0; i < count; ++i) {
+        const int x = (i % columns) * n, y = (i / columns) * n;
+        const std::size_t k = static_cast<std::size_t>(i);
+        strip.blit(c.frames[k], x, y);
+        anim.push_back({c.frames[k], c.durations[k]});
+        frames.push_back({{"x", x}, {"y", y}, {"w", n}, {"h", n}, {"duration", c.durations[k]}});
     }
     if (auto st = writePng(strip, out.png); !st) return st.error();
     auto bytes = encodeGif(anim, c.info.loops ? 0 : 1);
@@ -1908,7 +1931,8 @@ Result<Files> writeFiles(const Clip& c, const Options& used, const std::filesyst
     if (auto st = writeFileAtomic(out.gif, bytes.value()); !st) return st.error();
     const json doc = {{"effect", c.info.id}, {"image", out.png.filename().string()}, {"frameWidth", n}, {"frameHeight", n}, {"fps", c.info.fps},
                       {"loops", c.info.loops},   {"palette", c.info.palette},          {"glow", toString(used.glow)}, {"seed", used.seed},
-                      {"mirror", used.mirror},   {"frames", frames}};
+                      {"mirror", used.mirror},   {"angle", used.angle},                {"columns", columns},          {"rows", rows},
+                      {"frames", frames}};
     const std::string text = doc.dump(2);
     if (auto st = writeFileAtomic(out.json, std::vector<std::uint8_t>(text.begin(), text.end())); !st) return st.error();
     return out;

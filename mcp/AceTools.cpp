@@ -644,7 +644,8 @@ std::vector<Tool> aceStudioTools(const ToolEnv& envIn) {
                  std::string("Generates a pixel-art effect animation from code: particles are simulated, snapped to whole "
                              "pixels, coloured from a six-colour ramp and faded by dropping pixels in an ordered pattern, so "
                              "alpha stays binary and the palette short. The same seed gives the same animation. Writes a "
-                             "strip PNG, a GIF and a JSON with the frame rectangles and durations. Ids come from "
+                             "sheet PNG (one row of frames, wrapped onto more rows past 4096 px), a GIF and a JSON with the "
+                             "frame rectangles and durations. Ids come from "
                              "pixel_fx_list; \"all\" renders every effect.") +
                      kPathNote,
                  obj({{"effect", str("Effect id from pixel_fx_list (for example firework-burst), or \"all\"")},
@@ -656,6 +657,7 @@ std::vector<Tool> aceStudioTools(const ToolEnv& envIn) {
                       {"palette", str("A palette name from pixel_fx_list (default: the effect's own colours)")},
                       {"glow", oneOf("Glow layer: dither keeps binary alpha (default), soft is semi-transparent, none", {"dither", "soft", "none"})},
                       {"mirror", boolean("Flip left to right (effects that travel point right by default)")},
+                      {"angle", integer("Turn clockwise by 0, 90, 180 or 270 degrees, after mirroring (90 points a travelling effect down, 270 up)", 0, 270)},
                       {"overwrite", kOverwrite}},
                      {"effect", "out"}),
                  writes(),
@@ -670,6 +672,7 @@ std::vector<Tool> aceStudioTools(const ToolEnv& envIn) {
                      b.opt("palette", "--palette");
                      b.opt("glow", "--glow");
                      b.flag("mirror", "--mirror");
+                     b.opt("angle", "--angle");
                      b.overwrite();
                      return fromCli(runCliConfirm(*envPtr, b.args, call));
                  }});

@@ -2,10 +2,12 @@
 #include "acestudio/core/PngCodec.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <set>
 #include <string>
 #include <vector>
@@ -202,6 +204,83 @@ TEST_CASE("Mirror flips every frame left to right", "[pixelfx]") {
         for (int x = 0; x < f0.width(); ++x)
             if (f0.pixel(x, y).r == 255 && f0.pixel(x, y).g == 255 && f0.pixel(x, y).b == 255) (x >= f0.width() / 2 ? right : left)++;
     CHECK(right > left);
+}
+
+TEST_CASE("Quarter turns move every pixel and change none", "[pixelfx]") {
+    Options o;
+    o.id = "fireball";
+    const Clip a = render(o).value();
+    const int n = a.info.size;
+    auto turned = [&](int angle) {
+        Options t = o;
+        t.angle = angle;
+        return render(t).value();
+    };
+    const Clip down = turned(90), back = turned(180), up = turned(270);
+    for (std::size_t f = 0; f < a.frames.size(); ++f) {
+        bool ok = true;
+        for (int y = 0; y < n && ok; ++y)
+            for (int x = 0; x < n && ok; ++x) {
+                const Rgba8 c = a.frames[f].pixel(x, y);
+                ok = down.frames[f].pixel(n - 1 - y, x) == c && back.frames[f].pixel(n - 1 - x, n - 1 - y) == c &&
+                     up.frames[f].pixel(y, n - 1 - x) == c;
+            }
+        CHECK(ok);
+    }
+    // The white head leads: at the bottom when turned 90 degrees, at the top at 270.
+    auto whiteBelowMiddle = [&](const Image& img) {
+        long below = 0, above = 0;
+        for (int y = 0; y < n; ++y)
+            for (int x = 0; x < n; ++x)
+                if (img.pixel(x, y) == Rgba8{255, 255, 255, 255}) (y >= n / 2 ? below : above)++;
+        return below > above;
+    };
+    CHECK(whiteBelowMiddle(down.frames[0]));
+    CHECK(!whiteBelowMiddle(up.frames[0]));
+    // Mirroring happens first, then the turn.
+    Options m = o;
+    m.mirror = true;
+    m.angle = 90;
+    const Clip md = render(m).value();
+    m.angle = 0;
+    const Clip mo = render(m).value();
+    CHECK(md.frames[2].pixel(n - 1 - 20, 30) == mo.frames[2].pixel(30, 20));
+    o.angle = 45;
+    CHECK(!render(o));
+}
+
+TEST_CASE("A long effect's sheet wraps onto rows no wider than 4096 px", "[pixelfx]") {
+    namespace fs = std::filesystem;
+    CHECK(sheetColumns(64, 24) == 24);     // 1536 px: one row
+    CHECK(sheetColumns(64, 64) == 64);     // exactly 4096 px
+    CHECK(sheetColumns(64, 65) == 64);
+    CHECK(sheetColumns(256, 120) == 16);
+    CHECK(sheetColumns(96, 4) == 4);
+    const fs::path dir = fs::temp_directory_path() / "acestudio_pixelfx_sheet";
+    fs::remove_all(dir);
+    Options o;
+    o.id = "flame";
+    o.size = 128;
+    o.frames = 40;                         // 5120 px in one row: wraps to 32 + 8
+    const Clip c = render(o).value();
+    auto files = writeFiles(c, o, dir, false);
+    REQUIRE(files);
+    auto sheet = readPng(files.value().png);
+    REQUIRE(sheet);
+    CHECK(sheet.value().width() == 4096);
+    CHECK(sheet.value().height() == 256);
+    CHECK(sheet.value().copy({128 * 31, 0, 128, 128}) == c.frames[31]);
+    CHECK(sheet.value().copy({0, 128, 128, 128}) == c.frames[32]);
+    CHECK(sheet.value().copy({128 * 7, 128, 128, 128}) == c.frames[39]);
+    // The frame data says where each frame is.
+    std::ifstream in(files.value().json);
+    const auto doc = nlohmann::json::parse(in);
+    CHECK(doc["columns"] == 32);
+    CHECK(doc["rows"] == 2);
+    CHECK(doc["frames"].size() == 40);
+    CHECK(doc["frames"][33]["x"] == 128);
+    CHECK(doc["frames"][33]["y"] == 128);
+    fs::remove_all(dir);
 }
 
 TEST_CASE("An effect is saved as a strip, a GIF and frame data", "[pixelfx]") {

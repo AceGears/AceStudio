@@ -408,6 +408,7 @@ int cmdEffect(const Args& a, Output& out) {
 }
 
 // fx list | fx render <id|all> --out dir [--size N] [--frames N] [--fps N] [--seed N] [--palette P] [--glow G]
+//                                        [--mirror] [--angle 0|90|180|270]
 int cmdFx(const Args& a, Output& out) {
     const std::string sub = a.positional.size() > 1 ? a.positional[1] : "";
     if (sub == "list" && a.positional.size() == 2) {
@@ -427,8 +428,9 @@ int cmdFx(const Args& a, Output& out) {
     const auto outDir = a.opt("out");
     if (!outDir) return out.fail(kUsage, "fx render: --out (a folder) is required");
     pixelfx::Options o;
-    for (const char* key : {"size", "frames", "fps", "seed"})
+    for (const char* key : {"size", "frames", "fps", "seed", "angle"})
         if (a.opt(key) && !optInt(a, key)) return out.fail(kUsage, std::string("fx render: --") + key + " expects a whole number");
+    o.angle = optInt(a, "angle").value_or(0);
     o.size = optInt(a, "size").value_or(0);
     o.frames = optInt(a, "frames").value_or(0);
     o.fps = optInt(a, "fps").value_or(0);
@@ -455,7 +457,8 @@ int cmdFx(const Args& a, Output& out) {
         const fs::path png = files.value().png, gif = files.value().gif, meta = files.value().json;
         const int n = c.info.size;
         made.push_back({{"effect", id}, {"files", {png.string(), gif.string(), meta.string()}}, {"frames", c.frames.size()},
-                        {"frameWidth", n}, {"frameHeight", n}, {"fps", c.info.fps}, {"loops", c.info.loops}});
+                        {"frameWidth", n}, {"frameHeight", n}, {"fps", c.info.fps}, {"loops", c.info.loops},
+                        {"columns", pixelfx::sheetColumns(n, static_cast<int>(c.frames.size()))}});
         human += "Wrote " + png.string() + ", .gif and .json\n";
     }
     return out.success({{"effects", made}}, human);

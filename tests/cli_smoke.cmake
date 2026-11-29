@@ -711,6 +711,13 @@ run(0 --json fx render fireball --out "${FX}" --mirror)
 run(1 fx render no-such-effect --out "${FX}")
 run(1 fx render flame --out "${FX}" --palette nope)
 run(1 fx render flame --out "${FX}" --size 4)
+run(0 --json fx render slash --out "${FX}" --angle 270)
+run(1 fx render stab --out "${FX}" --angle 45)
+run(0 --json fx render rain --out "${FX}" --size 128 --frames 40)   # 5120 px in one row: wraps
+string(JSON fx_cols GET "${LAST_OUT}" effects 0 columns)
+if(NOT fx_cols EQUAL 32)
+    message(FATAL_ERROR "fx render: a 40-frame, 128 px sheet should wrap at 32 columns: ${LAST_OUT}")
+endif()
 run(1 fx render flame)                                    # no --out
 run(1 fx frobnicate)
 

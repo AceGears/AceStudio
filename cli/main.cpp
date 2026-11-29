@@ -85,6 +85,7 @@ const char* kUsageText =
     "  fx list                         Effects made by code (explosions, magic, weather ...), by category\n"
     "  fx render <id|all> --out <folder> [--size 16-256] [--frames 4-120] [--fps 4-60] [--seed N]\n"
     "          [--palette gold|fire|ice|magic|...] [--glow dither|soft|none] [--mirror]\n"
+    "          [--angle 0|90|180|270]\n"
     "                                  Generates the effect: strip PNG + GIF + frame data JSON\n"
     "  effect <sprite.png> --out <folder> [--effect auto|fire|water|sway|flag|smoke|pulse] [--style campfire|torch|furnace|raging|magic] [--frames 8]\n"
     "         [--ms 90] [--amount 1] [--seed 1]\n"

@@ -129,6 +129,15 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
     m_mirror = new QCheckBox(tr("&Mirror (face left)"), this);
     m_mirror->setToolTip(tr("Effects that travel (fireball, laser beam, stab ...) point right. Tick to flip them."));
     form->addRow(QString(), m_mirror);
+    m_angle = new QComboBox(this);
+    m_angle->setAccessibleName(tr("Turn"));
+    m_angle->addItem(tr("As drawn"), 0);
+    m_angle->addItem(tr("Quarter turn right"), 90);
+    m_angle->addItem(tr("Half turn"), 180);
+    m_angle->addItem(tr("Quarter turn left"), 270);
+    m_angle->setToolTip(tr("Turns the whole effect in quarter turns, after mirroring. A quarter turn moves pixels without "
+                           "changing them, so an effect that points right can point down (quarter turn right) or up (quarter turn left) with the same quality."));
+    form->addRow(tr("&Turn:"), m_angle);
     auto* seedRow = new QHBoxLayout;
     m_seed = new QSpinBox(this);
     m_seed->setRange(0, 999999);
@@ -172,6 +181,7 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
     connect(m_palette, &QComboBox::currentIndexChanged, this, later);
     connect(m_glow, &QComboBox::currentIndexChanged, this, later);
     connect(m_mirror, &QCheckBox::toggled, this, later);
+    connect(m_angle, &QComboBox::currentIndexChanged, this, later);
     if (first) m_tree->setCurrentItem(first);
 }
 
@@ -204,6 +214,7 @@ void PixelFxDialog::rebuild() {
     o.palette = m_palette->currentData().toString().toStdString();
     o.glow = static_cast<fx::Glow>(m_glow->currentData().toInt());
     o.mirror = m_mirror->isChecked();
+    o.angle = m_angle->currentData().toInt();
     auto clip = fx::render(o);
     if (!clip) {
         m_timer->stop();

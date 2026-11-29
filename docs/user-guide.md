@@ -312,16 +312,22 @@ nature, combat, pickups, emotes, sci-fi) and it plays in the preview.
   pixels for engines that blend; *None* leaves it out.
 - **Mirror (face left)**: effects that travel (fireball, magic missile, laser beam, stab,
   muzzle flash ...) point right; tick this to flip them.
+- **Turn**: a quarter turn right (an effect that points right then points down), a half turn,
+  or a quarter turn left (it points up), applied after mirroring. Quarter turns move pixels without changing
+  them. Effects with gravity (rain, sparks that fall) turn with everything else.
 - **Seed**: the particle pattern. **New Variation** picks another; the same seed always gives
   the same animation.
 
 Type in **Search effects** to narrow the list by name, category or description.
 
 **Open as Animation** opens the frames as a document with one tag, ready to edit or export.
-**Export…** saves a strip PNG, a GIF and the frame data (JSON) straight into a folder; it asks
-before replacing files. Scripts can render effects too: `ace.pixel_fx("explosion")` (see the Lua API).
+**Export…** saves a sheet PNG, a GIF and the frame data (JSON) straight into a folder; it asks
+before replacing files. The sheet is one row of frames; when that would be wider than 4096 px
+(for example 40 frames of 128 px) it wraps onto more rows, and the JSON lists every frame's
+rectangle with the `columns` and `rows` used. Scripts can render effects too: `ace.pixel_fx("explosion")` (see the Lua API).
 From the command line: `acestudio-cli fx list` and
-`acestudio-cli fx render explosion --out effects --palette ice`.
+`acestudio-cli fx render explosion --out effects --palette ice`
+(`--mirror` and `--angle 90|180|270` turn it).
 
 ## 8. Assets
 

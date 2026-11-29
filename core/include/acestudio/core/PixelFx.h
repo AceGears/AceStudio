@@ -60,6 +60,8 @@ struct Options {
     std::string palette;      // a ramp name; empty = the effect's own colours
     Glow glow = Glow::Dither;
     bool mirror = false;      // flipped left to right (effects that travel point right by default)
+    int angle = 0;            // turned clockwise by 0, 90, 180 or 270 degrees (after mirroring); a
+                              // quarter turn moves pixels without changing them
 };
 
 struct Clip {
@@ -68,10 +70,17 @@ struct Clip {
     std::vector<int> durations;    // ms per frame
 };
 
+// Frames per row of the saved sheet for this many frames of this size.
+int sheetColumns(int frameSize, int frameCount) noexcept;
+
 Result<Clip> render(const Options& opt);
 
-// The files an effect is saved as: a strip PNG of all frames side by side, a
-// GIF, and a JSON with the frame rectangles, durations and the options used.
+// The files an effect is saved as: a sheet PNG, a GIF, and a JSON with the
+// frame rectangles, durations and the options used. The sheet is one row of
+// frames side by side while that is at most kSheetMaxWidth pixels wide; a
+// longer effect wraps onto more rows (left to right, top to bottom), so the
+// image stays within the texture size every engine and graphics card accepts.
+inline constexpr int kSheetMaxWidth = 4096;
 struct Files {
     std::filesystem::path png, gif, json;
 };

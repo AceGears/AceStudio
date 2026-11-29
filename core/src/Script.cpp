@@ -1090,7 +1090,7 @@ void bind(sol::state_view lua, Runtime& rt) {
     };
     // ---- 3D motion onto a sprite (ADR-ANIM-002): the motion library and retarget
     // Effects made by code (PixelFx.h): ace.pixel_fx_list() and
-    // ace.pixel_fx(id, {size=, frames=, fps=, seed=, palette=, glow="dither"|"soft"|"none", mirror=}).
+    // ace.pixel_fx(id, {size=, frames=, fps=, seed=, palette=, glow="dither"|"soft"|"none", mirror=, angle=}).
     ace["pixel_fx_list"] = [](sol::this_state ts) {
         sol::state_view lv(ts);
         sol::table t = lv.create_table();
@@ -1129,6 +1129,7 @@ void bind(sol::state_view lua, Runtime& rt) {
             o.seed = static_cast<unsigned>(std::max(0, t["seed"].get_or(1)));
             o.palette = t["palette"].get_or(std::string());
             o.mirror = t["mirror"].get_or(false);
+            o.angle = t["angle"].get_or(0);
             if (!pixelfx::glowFromString(t["glow"].get_or(std::string("dither")), o.glow)) fail("glow is \"dither\", \"soft\" or \"none\"");
         }
         // Refuse before rendering what would not fit in the script's memory.
