@@ -319,6 +319,8 @@ nature, combat, pickups, emotes, sci-fi) and it plays in the preview.
   explosion, a hit spark over a slash). It takes this effect's size, length and speed and keeps
   its own colours; the result loops only if both loop. From the command line, join up to four
   with `+`: `fx render explosion+shockwave+debris-burst --out effects`.
+- **Play backwards**: reverses the frames, so a burst gathers into a point or smoke is drawn in.
+  A one-shot then starts empty and ends on its fullest frame.
 - **Turn**: a quarter turn right (an effect that points right then points down), a half turn,
   or a quarter turn left (it points up), applied after mirroring. Quarter turns move pixels without changing
   them. Effects with gravity (rain, sparks that fall) turn with everything else.
@@ -339,7 +341,7 @@ before replacing files. The sheet is one row of frames; when that would be wider
 rectangle with the `columns` and `rows` used. Scripts can render effects too: `ace.pixel_fx("explosion")` (see the Lua API).
 From the command line: `acestudio-cli fx list` and
 `acestudio-cli fx render explosion --out effects --palette ice`
-(`--mirror` and `--angle 90|180|270` turn it; `--outline` adds the dark line).
+(`--mirror` and `--angle 90|180|270` turn it; `--outline` adds the dark line, `--reverse` plays it backwards).
 
 ## 8. Assets
 

@@ -1976,6 +1976,7 @@ Result<Clip> render(const Options& opt) {
         clip.frames.push_back(std::move(frame));
         clip.durations.push_back(static_cast<int>(std::lround(1000.0 / clip.info.fps)));
     }
+    if (opt.reverse) std::reverse(clip.frames.begin(), clip.frames.end());
     return clip;
 }
 
@@ -2012,7 +2013,7 @@ Result<Files> writeFiles(const Clip& c, const Options& used, const std::filesyst
     if (auto st = writeFileAtomic(out.gif, bytes.value()); !st) return st.error();
     const json doc = {{"effect", c.info.id}, {"image", out.png.filename().string()}, {"frameWidth", n}, {"frameHeight", n}, {"fps", c.info.fps},
                       {"loops", c.info.loops},   {"palette", c.info.palette},          {"glow", toString(used.glow)}, {"seed", used.seed},
-                      {"mirror", used.mirror},   {"angle", used.angle}, {"outline", used.outline},                {"columns", columns},          {"rows", rows},
+                      {"mirror", used.mirror},   {"angle", used.angle}, {"outline", used.outline}, {"reverse", used.reverse},                {"columns", columns},          {"rows", rows},
                       {"frames", frames}};
     const std::string text = doc.dump(2);
     if (auto st = writeFileAtomic(out.json, std::vector<std::uint8_t>(text.begin(), text.end())); !st) return st.error();

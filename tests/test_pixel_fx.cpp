@@ -302,6 +302,17 @@ TEST_CASE("Effects layer on one canvas: a+b draws b over a", "[pixelfx]") {
     CHECK(!render(o));
 }
 
+TEST_CASE("Reverse plays the same frames backwards", "[pixelfx]") {
+    Options o;
+    o.id = "explosion";
+    const Clip a = render(o).value();
+    o.reverse = true;
+    const Clip b = render(o).value();
+    REQUIRE(a.frames.size() == b.frames.size());
+    for (std::size_t f = 0; f < a.frames.size(); ++f) CHECK(a.frames[f] == b.frames[a.frames.size() - 1 - f]);
+    CHECK(a.durations == b.durations);
+}
+
 TEST_CASE("Quarter turns move every pixel and change none", "[pixelfx]") {
     Options o;
     o.id = "fireball";

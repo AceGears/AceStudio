@@ -658,6 +658,7 @@ std::vector<Tool> aceStudioTools(const ToolEnv& envIn) {
                       {"glow", oneOf("Glow layer: dither keeps binary alpha (default), soft is semi-transparent, none", {"dither", "soft", "none"})},
                       {"mirror", boolean("Flip left to right (effects that travel point right by default)")},
                       {"outline", boolean("A dark line around solid shapes, so light effects read on a light background (adds one colour)")},
+                      {"reverse", boolean("Play backwards: a burst gathers instead (a one-shot then starts empty and ends full)")},
                       {"angle", integer("Turn clockwise by 0, 90, 180 or 270 degrees, after mirroring (90 points a travelling effect down, 270 up)", 0, 270)},
                       {"overwrite", kOverwrite}},
                      {"effect", "out"}),
@@ -675,6 +676,7 @@ std::vector<Tool> aceStudioTools(const ToolEnv& envIn) {
                      b.flag("mirror", "--mirror");
                      b.opt("angle", "--angle");
                      b.flag("outline", "--outline");
+                     b.flag("reverse", "--reverse");
                      b.overwrite();
                      return fromCli(runCliConfirm(*envPtr, b.args, call));
                  }});

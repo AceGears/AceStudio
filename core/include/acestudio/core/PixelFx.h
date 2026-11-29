@@ -70,6 +70,8 @@ struct Options {
     bool outline = false;     // a dark line around shapes (pieces of four or more pixels joined by
                               // their sides), so light effects read on a light background; lone
                               // sparks, pixels fading in the dither pattern and the glow are left alone
+    bool reverse = false;     // played backwards: a burst gathers instead (a one-shot then starts
+                              // empty and ends full; a loop still loops)
     int angle = 0;            // turned clockwise by 0, 90, 180 or 270 degrees (after mirroring); a
                               // quarter turn moves pixels without changing them
 };

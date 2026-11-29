@@ -408,7 +408,7 @@ int cmdEffect(const Args& a, Output& out) {
 }
 
 // fx list | fx render <id|all> --out dir [--size N] [--frames N] [--fps N] [--seed N] [--palette P] [--glow G]
-//                                        [--mirror] [--angle 0|90|180|270] [--outline]
+//                                        [--mirror] [--angle 0|90|180|270] [--outline] [--reverse]
 int cmdFx(const Args& a, Output& out) {
     const std::string sub = a.positional.size() > 1 ? a.positional[1] : "";
     if (sub == "list" && a.positional.size() == 2) {
@@ -438,6 +438,7 @@ int cmdFx(const Args& a, Output& out) {
     o.palette = a.opt("palette").value_or("");
     o.mirror = a.flags.count("mirror") > 0;
     o.outline = a.flags.count("outline") > 0;
+    o.reverse = a.flags.count("reverse") > 0;
     if (auto g = a.opt("glow"); g && !pixelfx::glowFromString(*g, o.glow)) return out.fail(kUsage, "fx render: --glow expects dither, soft or none");
     std::vector<std::string> ids;
     if (a.positional[2] == "all")

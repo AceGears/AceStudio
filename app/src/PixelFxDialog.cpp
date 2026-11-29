@@ -162,6 +162,10 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
     m_outline->setToolTip(tr("Draws a dark line around solid shapes so light effects (slash, snow, lightning) read on a light "
                              "background. Single sparks and the glow are left alone. Adds one colour."));
     form->addRow(QString(), m_outline);
+    m_reverse = new QCheckBox(tr("Play bac&kwards"), this);
+    m_reverse->setToolTip(tr("Reverses the frames: a burst gathers into a point, smoke is drawn in. A one-shot then starts empty "
+                             "and ends on its fullest frame."));
+    form->addRow(QString(), m_reverse);
     m_layer = new QComboBox(this);
     m_layer->setAccessibleName(tr("Effect drawn on top"));
     m_layer->addItem(tr("Nothing"), QString());
@@ -223,6 +227,7 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
     connect(m_glow, &QComboBox::currentIndexChanged, this, later);
     connect(m_mirror, &QCheckBox::toggled, this, later);
     connect(m_outline, &QCheckBox::toggled, this, later);
+    connect(m_reverse, &QCheckBox::toggled, this, later);
     connect(m_angle, &QComboBox::currentIndexChanged, this, later);
     connect(m_layer, &QComboBox::currentIndexChanged, this, later);
     connect(m_playButton, &QPushButton::clicked, this, [this] { setPlaying(!m_playing); });
@@ -268,6 +273,7 @@ void PixelFxDialog::rebuild() {
     o.glow = static_cast<fx::Glow>(m_glow->currentData().toInt());
     o.mirror = m_mirror->isChecked();
     o.outline = m_outline->isChecked();
+    o.reverse = m_reverse->isChecked();
     o.angle = m_angle->currentData().toInt();
     auto clip = fx::render(o);
     if (!clip) {
@@ -289,7 +295,7 @@ void PixelFxDialog::rebuild() {
                         .arg(m_clip.info.frames)
                         .arg(m_clip.info.size)
                         .arg(seconds, 0, 'f', 1)
-                        .arg(m_clip.info.loops ? tr("a seamless loop") : tr("plays once and ends empty")));
+                        .arg(m_clip.info.loops ? tr("a seamless loop") : o.reverse ? tr("plays once, backwards, and ends full") : tr("plays once and ends empty")));
     // Paused: stay on the frame being looked at, so options can be compared on it.
     if (m_playing) m_frame = 0;
     drawFrame();

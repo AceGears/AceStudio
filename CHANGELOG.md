@@ -83,6 +83,7 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
   (slash, snow, lightning) read on a light background; lone sparks, fading pixels and the glow are left alone, and it adds one colour.
   **Layers:** `explosion+shockwave` draws up to four effects on one canvas, back to front (the dialog's *On top of it* list adds one);
   the first gives the size, length and speed, each keeps its own colours, and the result loops only if every layer does.
+  **Play backwards** (`--reverse`) reverses the frames, so a burst gathers into a point.
   Under the preview: Pause/Play, a frame slider, and a backdrop choice (dark, light, grey, checkerboard) for judging an effect
   on the kind of background the game has (CI-built; not yet run on the test PC).
   A saved sheet is one row of frames while that is at most 4096 px wide; a longer effect wraps onto more rows, and the
