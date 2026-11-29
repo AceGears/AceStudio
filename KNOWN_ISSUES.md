@@ -11,6 +11,9 @@ not been run.
   Downloads right after it was downloaded (twice), and running `8e01080` was refused with "access
   is denied". This looks like the PC's security software acting on a new, unsigned file; it was
   not bypassed. `17a4e77`, `0e2a334` and `b5f9e9b` installed normally the same way.
+  `8fcc452` (the Dark outline option) was blocked too: the hash matched the release, running it was
+  refused with "access is denied" and the file was removed from Downloads. The PC is on `b5f9e9b`,
+  so the Dark outline checkbox is CI-built but has not been run there.
 - Not tried on the PC: the Export "replace?" question, and a sheet that wraps (only through the
   command line there, not through the dialog).
 
