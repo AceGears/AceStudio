@@ -540,7 +540,7 @@ int cmdAnimate(const Args& a, Output& out) {
         const motion::ClipCheck chk = motion::checkClip(c);
         json j{{"action", c.name}, {"body", motion::toString(c.body)}, {"frameWidth", fw}, {"frameHeight", fh},
                {"frames", c.frames.size()}, {"durations", c.durations}, {"loop", c.loops}, {"image", png.filename().string()},
-               {"check", {{"maxAreaChange", chk.maxAreaChange}, {"minNeighbourIoU", chk.minNeighbourIoU}, {"loopIoU", chk.loopIoU}, {"flicker", chk.flicker}, {"floatingFrames", chk.floatingFrames},
+               {"check", {{"maxAreaChange", chk.maxAreaChange}, {"minNeighbourIoU", chk.minNeighbourIoU}, {"loopIoU", chk.loopIoU}, {"flicker", chk.flicker}, {"floatingFrames", chk.floatingFrames}, {"legChange", chk.legChange},
                           {"issues", chk.issues}}}};
         if (auto st = writeTextFile(js, j.dump(2)); !st) return out.fail(st.error());
         files.push_back(png.string());
@@ -615,7 +615,7 @@ int cmdCycle(const Args& a, Output& out) {
            {"loop", c.loops}, {"image", png.filename().string()}, {"view", res.value().frontView ? "front" : "side"},
            {"master", res.value().master + 1}, {"order", order}, {"notes", res.value().notes},
            {"check", {{"maxAreaChange", chk.maxAreaChange}, {"minNeighbourIoU", chk.minNeighbourIoU}, {"loopIoU", chk.loopIoU},
-                      {"flicker", chk.flicker}, {"floatingFrames", chk.floatingFrames}, {"issues", chk.issues}}}};
+                      {"flicker", chk.flicker}, {"floatingFrames", chk.floatingFrames}, {"legChange", chk.legChange}, {"issues", chk.issues}}}};
     if (auto st = writeTextFile(js, j.dump(2)); !st) return out.fail(st.error());
     j["files"] = {png.string(), gif.string(), js.string()};
     std::string human = "Wrote " + png.string() + " and " + gif.string() + " (" + std::to_string(c.frames.size()) + " frames)\n";

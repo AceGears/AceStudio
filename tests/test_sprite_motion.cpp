@@ -581,3 +581,47 @@ TEST_CASE("A fish swims with its body length kept, the tail most", "[motion][rig
         CHECK(chk.issues.empty());
     }
 }
+
+namespace {
+// A 40 x 64 two-legged figure whose feet stand `spread` pixels either side of their rest place.
+Image stridingFigure(int spread) {
+    Image img(40, 64);
+    img.fillRect({14, 2, 12, 12}, kSkin);
+    img.fillRect({12, 14, 16, 26}, kShirt);
+    img.fillRect({13 - spread, 40, 6, 22}, kPants);
+    img.fillRect({21 + spread, 40, 6, 22}, kPants);
+    return img;
+}
+Clip walkOf(std::initializer_list<int> spreads) {
+    Clip c;
+    c.name = "walk"; c.body = Body::Biped; c.loops = true;
+    for (int s : spreads) { c.frames.push_back(stridingFigure(s)); c.durations.push_back(100); }
+    return c;
+}
+} // namespace
+
+TEST_CASE("A walk whose legs barely move is reported", "[motion][check]") {
+    // The feet shift by one pixel: every older check passes, and nobody would call it a walk.
+    const ClipCheck weak = checkClip(walkOf({0, 1, 0, 1}));
+    CHECK(weak.legsBarelyMove);
+    CHECK(weak.legChange < 0.30);
+    bool said = false;
+    for (const auto& i : weak.issues) said = said || i.find("legs barely move") != std::string::npos;
+    CHECK(said);
+
+    // The same figure taking real steps is not.
+    const ClipCheck steps = checkClip(walkOf({0, 5, 0, 5}));
+    CHECK_FALSE(steps.legsBarelyMove);
+    CHECK(steps.legChange >= 0.30);
+
+    // Only walks, runs and sprints are judged: an idle is meant to keep its feet still.
+    Clip idle = walkOf({0, 0, 0, 0});
+    idle.name = "idle";
+    CHECK_FALSE(checkClip(idle).legsBarelyMove);
+
+    // Too small to show a step: not judged.
+    Clip tiny;
+    tiny.name = "walk"; tiny.body = Body::Biped;
+    for (int k = 0; k < 4; ++k) { tiny.frames.push_back(biped()); tiny.durations.push_back(100); }
+    CHECK_FALSE(checkClip(tiny).legsBarelyMove);
+}

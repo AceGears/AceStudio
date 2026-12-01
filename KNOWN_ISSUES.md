@@ -5,6 +5,15 @@ tested; what remains below needs hardware we have not had, is a limit of a third
 component or file format, or is a deliberate design choice. Nothing is listed as done that has
 not been run.
 
+## Front-view walks of detailed small characters barely step (found 2026-11-29)
+
+`animate --action walk` on a 68 px front-facing character (a real game hero) shifts the feet by a
+pixel or two and bobs the body; it does not read as walking. The side view of the same character
+steps properly. Since 2026-11-30 the animation check reports it ("The legs barely move"), so it is
+no longer passed silently, but the walk itself is not improved. What worked for that character was
+redrawing each frame with FLUX.2 klein from reference frames (now possible from the command line
+with `ai generate --reference`) and generating the in-betweens from neighbouring pairs.
+
 ## Effect Generator on the test PC (29 November 2026)
 
 - Unsigned nightly installers are sometimes blocked on the test PC: `20136a1` was removed from

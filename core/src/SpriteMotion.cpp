@@ -994,6 +994,29 @@ LegBand legBand(const Clip& clip) {
     return b;
 }
 
+// How much the legs' outline changes over the clip: for the lowest 30% of the
+// figure, the largest share of pixels (of those opaque in either frame) that
+// are opaque in one frame and clear in the other, over every pair of frames.
+double legOutlineChange(const Clip& clip, const LegBand& band) {
+    const int top = band.ground - std::max(2, band.height * 3 / 10) + 1;
+    double most = 0;
+    for (std::size_t i = 0; i < clip.frames.size(); ++i)
+        for (std::size_t j = i + 1; j < clip.frames.size(); ++j) {
+            const Image& a = clip.frames[i];
+            const Image& b = clip.frames[j];
+            if (a.width() != b.width() || a.height() != b.height()) continue;
+            long differ = 0, either = 0;
+            for (int y = std::max(0, top); y <= band.ground && y < a.height(); ++y)
+                for (int x = 0; x < a.width(); ++x) {
+                    const bool pa = a.pixel(x, y).a > 0, pb = b.pixel(x, y).a > 0;
+                    either += pa || pb ? 1 : 0;
+                    differ += pa != pb ? 1 : 0;
+                }
+            if (either > 0) most = std::max(most, static_cast<double>(differ) / static_cast<double>(either));
+        }
+    return most;
+}
+
 // Whether the feet of every frame are the feet of the first frame, only
 // moved: each connected piece of the first frame's leg band is found again,
 // pixel for pixel, somewhere near in most other frames.
@@ -1230,6 +1253,14 @@ ClipCheck checkClip(const Clip& clip) {
             r.legsOnlySlide = true;
             r.issues.push_back("The legs only slide: each foot is the same drawing in every frame, moved but never redrawn. "
                                "At this size a walk needs drawn leg poses.");
+        }
+        if (band.ground >= 0 && band.height >= 32) {
+            r.legChange = legOutlineChange(clip, band);
+            if (r.legChange < 0.30) {
+                r.legsBarelyMove = true;
+                r.issues.push_back("The legs barely move: at most " + std::to_string(static_cast<int>(std::lround(r.legChange * 100))) +
+                                   "% of the leg area changes between any two frames. The " + clip.name + " will read as a bob or a slide, not as steps.");
+            }
         }
         if (band.ground >= 0 && clip.frontView && clip.loops) {
             r.sameLegSteps = sameLegSteps(clip, band);

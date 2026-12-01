@@ -5,6 +5,12 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
 ## [0.10.0] — 2026-11-01 — Premium AI game asset studio (unreleased)
 
 ### Added
+- Animation check: a walk, run or sprint of a two-legged sprite whose legs barely move is now
+  reported ("The legs barely move ..."). Found on a real 68 px character: the generated front
+  walk shifted its feet by a pixel or two and passed every existing check. The measure is the
+  share of the leg area whose outline changes between any two frames; four hand-finished walks
+  and three runs of that character measured 0.37 to 0.58, the weak walk 0.25; the limit is 0.30.
+  This reports the weak walk; it does not make the walk better.
 - `acestudio-cli ai generate` can use FLUX.2 klein and its reference images, which until now only
   the app could: `--reference ref.png` (up to four, in order) and `--model flux2-klein-4b`.
   klein is chosen when a reference is given; its default is 4 steps. Options klein cannot honour

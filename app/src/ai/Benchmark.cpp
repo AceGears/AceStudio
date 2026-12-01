@@ -334,7 +334,7 @@ void BenchmarkRunner::runAnimation(const Step& s) {
             durations = clip.value().durations;
             const motion::ClipCheck chk = motion::checkClip(clip.value());
             c["body"] = motion::toString(clip.value().body);
-            c["check"] = {{"maxAreaChange", chk.maxAreaChange}, {"minNeighbourIoU", chk.minNeighbourIoU}, {"loopIoU", chk.loopIoU}, {"flicker", chk.flicker}, {"floatingFrames", chk.floatingFrames},
+            c["check"] = {{"maxAreaChange", chk.maxAreaChange}, {"minNeighbourIoU", chk.minNeighbourIoU}, {"loopIoU", chk.loopIoU}, {"flicker", chk.flicker}, {"floatingFrames", chk.floatingFrames}, {"legChange", chk.legChange},
                           {"issues", chk.issues}};
         } else {
             c["error"] = clip.error().message;

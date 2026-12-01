@@ -153,7 +153,8 @@ Image rotateSprite(const Image& sprite, double radians);
 // Automatic checks of a clip: pixel-count drift (parts lost or doubled),
 // frame-to-frame jumps, the loop seam, one-frame flicker, mirrored frames,
 // parts popping through each other, feet that leave the ground during a
-// walk, legs that only slide, and a walk that steps with one leg twice.
+// walk, legs that only slide or barely move, and a walk that steps with
+// one leg twice.
 struct ClipCheck {
     double maxAreaChange = 0;   // largest relative change of opaque area vs frame 0
     double minNeighbourIoU = 1; // lowest silhouette overlap of consecutive frames
@@ -171,6 +172,12 @@ struct ClipCheck {
     // same drawing in every frame, only moved (no step poses). Smaller
     // sprites are not judged: a few pixels of leg cannot show a pose.
     bool legsOnlySlide = false;
+    // Walk, run and sprint of a biped at least 32 px tall: the largest share
+    // of the leg area (the lowest 30% of the figure) whose outline differs
+    // between any two frames. Hand-drawn walks measured 0.37 to 0.58; under
+    // 0.30 the legs barely move and the walk reads as a bob or a slide.
+    double legChange = 1;
+    bool legsBarelyMove = false;
     // Front views: pairs of frames half a cycle apart in which the same leg
     // steps (the walk limps).
     int sameLegSteps = 0;
