@@ -24,6 +24,12 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
   refused with "access is denied" and the file was removed from Downloads. The PC is on `b5f9e9b`,
   `4d916df` (pause, frame slider, backdrop) was blocked the same way. So the Dark outline checkbox and
   the preview's Pause, slider and Backdrop are CI-built but have not been run on the PC.
+  `808c32e` was run by hand on the PC and did not replace the installed files. `ec13b1a`
+  (2026-11-30: `ai generate --reference`, the "legs barely move" check) downloaded with a matching
+  hash and was refused with "access is denied" when run; the file stayed in Downloads. The PC is
+  still on `b5f9e9b`, so nothing since then (layered effects, play backwards, klein from the
+  command line) has run there. Five of the last eight nightlies have been blocked: signing the
+  installer, or an exclusion the owner sets in their security software, is what would end this.
 - Not tried on the PC: the Export "replace?" question, and a sheet that wraps (only through the
   command line there, not through the dialog).
 
