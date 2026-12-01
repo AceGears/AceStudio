@@ -529,26 +529,46 @@ int cmdAnimate(const Args& a, Output& out) {
     fs::create_directories(dir, ec);
     const std::string stem = fs::path(a.positional[1]).stem().string();
     json clips = json::array(), files = json::array();
+    std::vector<std::string> advice;
     for (const auto& c : pack.value()) {
         const fs::path png = dir / (stem + "_" + c.name + ".png");
         const fs::path js = dir / (stem + "_" + c.name + ".json");
-        if (!a.force && (fs::exists(png, ec) || fs::exists(js, ec))) return out.fail(kIo, png.string() + " already exists (use --force)");
+        // A GIF beside every strip: a strip shows that each frame is clean, only playback shows
+        // sliding, stiffness and popping (docs/research/walk-animation-failure-2026-11.md, fix 6).
+        const fs::path gif = dir / (stem + "_" + c.name + ".gif");
+        if (!a.force && (fs::exists(png, ec) || fs::exists(js, ec) || fs::exists(gif, ec))) return out.fail(kIo, png.string() + " already exists (use --force)");
         const int fw = c.frames[0].width(), fh = c.frames[0].height();
         Image strip(fw * static_cast<int>(c.frames.size()), fh);
-        for (std::size_t i = 0; i < c.frames.size(); ++i) strip.blit(c.frames[i], static_cast<int>(i) * fw, 0);
+        std::vector<AnimFrame> anim;
+        for (std::size_t i = 0; i < c.frames.size(); ++i) {
+            strip.blit(c.frames[i], static_cast<int>(i) * fw, 0);
+            anim.push_back({c.frames[i], i < c.durations.size() ? c.durations[i] : 100});
+        }
         if (auto st = writePng(strip, png); !st) return out.fail(st.error());
+        auto gifBytes = encodeGif(anim, 0);
+        if (!gifBytes) return out.fail(gifBytes.error());
+        if (auto st = writeFileAtomic(gif, gifBytes.value()); !st) return out.fail(st.error());
         const motion::ClipCheck chk = motion::checkClip(c);
+        // The rig moves the pixels of one drawing; it cannot draw a step. When its walk does not
+        // step, say what does work instead of handing the clip over as if it were fine (fix 1).
+        if (chk.legsBarelyMove || chk.legsOnlySlide)
+            advice.push_back("The " + c.name + " does not step: this character's walk needs drawn poses. Draw (or generate) the "
+                             "contact and passing poses and join them with `acestudio-cli cycle`, or redraw each frame from "
+                             "this one with `acestudio-cli ai generate --reference`. Watch " + gif.filename().string() + " before using it.");
         json j{{"action", c.name}, {"body", motion::toString(c.body)}, {"frameWidth", fw}, {"frameHeight", fh},
                {"frames", c.frames.size()}, {"durations", c.durations}, {"loop", c.loops}, {"image", png.filename().string()},
+               {"preview", gif.filename().string()},
                {"check", {{"maxAreaChange", chk.maxAreaChange}, {"minNeighbourIoU", chk.minNeighbourIoU}, {"loopIoU", chk.loopIoU}, {"flicker", chk.flicker}, {"floatingFrames", chk.floatingFrames}, {"legChange", chk.legChange},
                           {"issues", chk.issues}}}};
         if (auto st = writeTextFile(js, j.dump(2)); !st) return out.fail(st.error());
         files.push_back(png.string());
+        files.push_back(gif.string());
         files.push_back(js.string());
         clips.push_back(j);
     }
-    return out.success({{"files", files}, {"clips", clips}},
-                       "Wrote " + std::to_string(pack.value().size()) + " animation(s) to " + dir.string() + "\n");
+    std::string text = "Wrote " + std::to_string(pack.value().size()) + " animation(s) to " + dir.string() + "\n";
+    for (const std::string& line : advice) text += "note: " + line + "\n";
+    return out.success({{"files", files}, {"clips", clips}, {"advice", advice}}, text);
 }
 
 // cycle <pose1.png> <pose2.png> [...] --out <folder> [--name walk] [--view auto|front|side]

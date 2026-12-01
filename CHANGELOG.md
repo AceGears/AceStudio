@@ -5,6 +5,12 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
 ## [0.10.0] — 2026-11-01 — Premium AI game asset studio (unreleased)
 
 ### Added
+- `acestudio-cli animate` writes a GIF beside every strip (`<name>_<action>.gif`, named as
+  `preview` in the JSON), so a clip can be watched and not only looked at frame by frame. When a
+  walk, run or sprint does not step (legs barely move, or only slide), it now says so in plain
+  words and names what does work: drawn poses joined with `cycle`, or frames redrawn with
+  `ai generate --reference`. `--json` carries the same lines in `advice`. The app's Animate
+  Sprite dialog does not show this advice yet.
 - Animation check: a walk, run or sprint of a two-legged sprite whose legs barely move is now
   reported ("The legs barely move ..."). Found on a real 68 px character: the generated front
   walk shifted its feet by a pixel or two and passed every existing check. The measure is the
