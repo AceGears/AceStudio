@@ -609,8 +609,14 @@ TEST_CASE("A walk whose legs barely move is reported", "[motion][check]") {
     for (const auto& i : weak.issues) said = said || i.find("legs barely move") != std::string::npos;
     CHECK(said);
 
+    // ... and the advice says what to do instead, naming the clip.
+    const std::string tip = stepAdvice(walkOf({0, 1, 0, 1}), weak);
+    CHECK(tip.find("walk does not step") != std::string::npos);
+    CHECK(tip.find("drawn poses") != std::string::npos);
+
     // The same figure taking real steps is not.
     const ClipCheck steps = checkClip(walkOf({0, 5, 0, 5}));
+    CHECK(stepAdvice(walkOf({0, 5, 0, 5}), steps).empty());
     CHECK_FALSE(steps.legsBarelyMove);
     CHECK(steps.legChange >= 0.30);
 

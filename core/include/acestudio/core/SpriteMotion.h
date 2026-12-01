@@ -185,4 +185,11 @@ struct ClipCheck {
 };
 ClipCheck checkClip(const Clip& clip);
 
+// What to do when a walk, run or sprint made by the rig does not step (legs
+// that barely move or only slide): the rig moves the pixels of one drawing
+// and cannot draw a step, so the clip should not be handed over as if it
+// were fine. Empty when the clip steps. One text for the app, the command
+// line and scripts.
+std::string stepAdvice(const Clip& clip, const ClipCheck& check);
+
 } // namespace acestudio::motion

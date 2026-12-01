@@ -1275,4 +1275,11 @@ ClipCheck checkClip(const Clip& clip) {
     return r;
 }
 
+std::string stepAdvice(const Clip& clip, const ClipCheck& check) {
+    if (!check.legsBarelyMove && !check.legsOnlySlide) return {};
+    return "The " + clip.name + " does not step: this character needs drawn poses. Draw or generate the contact and passing poses "
+           "and join them as a cycle (command line: cycle), or redraw each frame from this one with FLUX.2 klein and the "
+           "sprite as a reference (command line: ai generate --reference). Watch it play before using it.";
+}
+
 } // namespace acestudio::motion

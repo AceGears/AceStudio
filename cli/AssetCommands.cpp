@@ -549,12 +549,9 @@ int cmdAnimate(const Args& a, Output& out) {
         if (!gifBytes) return out.fail(gifBytes.error());
         if (auto st = writeFileAtomic(gif, gifBytes.value()); !st) return out.fail(st.error());
         const motion::ClipCheck chk = motion::checkClip(c);
-        // The rig moves the pixels of one drawing; it cannot draw a step. When its walk does not
-        // step, say what does work instead of handing the clip over as if it were fine (fix 1).
-        if (chk.legsBarelyMove || chk.legsOnlySlide)
-            advice.push_back("The " + c.name + " does not step: this character's walk needs drawn poses. Draw (or generate) the "
-                             "contact and passing poses and join them with `acestudio-cli cycle`, or redraw each frame from "
-                             "this one with `acestudio-cli ai generate --reference`. Watch " + gif.filename().string() + " before using it.");
+        // When the rig's walk does not step, say what does work instead of handing the clip over
+        // as if it were fine (fix 1).
+        if (const std::string tip = motion::stepAdvice(c, chk); !tip.empty()) advice.push_back(tip + " Preview: " + gif.filename().string());
         json j{{"action", c.name}, {"body", motion::toString(c.body)}, {"frameWidth", fw}, {"frameHeight", fh},
                {"frames", c.frames.size()}, {"durations", c.durations}, {"loop", c.loops}, {"image", png.filename().string()},
                {"preview", gif.filename().string()},

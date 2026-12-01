@@ -550,7 +550,10 @@ void SpriteAnimateDialog::rebuild() {
     QStringList problems;
     for (const ::acestudio::motion::Clip& c : m_clips) {
         frames += static_cast<int>(c.frames.size());
-        for (const std::string& issue : ::acestudio::motion::checkClip(c).issues) problems << tr("%1: %2").arg(qs(c.name), qs(issue));
+        const ::acestudio::motion::ClipCheck chk = ::acestudio::motion::checkClip(c);
+        for (const std::string& issue : chk.issues) problems << tr("%1: %2").arg(qs(c.name), qs(issue));
+        // The rig cannot draw a step: when its walk does not step, say what does work.
+        if (const std::string tip = ::acestudio::motion::stepAdvice(c, chk); !tip.empty()) problems << QStringLiteral("<b>%1</b>").arg(qs(tip).toHtmlEscaped());
     }
     QString text = tr("%n action(s), %1 frames of %2 × %3 px.", nullptr, static_cast<int>(m_clips.size()))
                        .arg(frames)

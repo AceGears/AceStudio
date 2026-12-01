@@ -10,7 +10,7 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
   walk, run or sprint does not step (legs barely move, or only slide), it now says so in plain
   words and names what does work: drawn poses joined with `cycle`, or frames redrawn with
   `ai generate --reference`. `--json` carries the same lines in `advice`. The app's Animate
-  Sprite dialog does not show this advice yet.
+  Sprite dialog shows the same advice under the preview (CI-built, not run on the PC).
 - Animation check: a walk, run or sprint of a two-legged sprite whose legs barely move is now
   reported ("The legs barely move ..."). Found on a real 68 px character: the generated front
   walk shifted its feet by a pixel or two and passed every existing check. The measure is the
