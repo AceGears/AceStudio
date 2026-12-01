@@ -28,7 +28,9 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
   (2026-11-30: `ai generate --reference`, the "legs barely move" check) downloaded with a matching
   hash and was refused with "access is denied" when run; the file stayed in Downloads. The PC is
   still on `b5f9e9b`, so nothing since then (layered effects, play backwards, klein from the
-  command line) has run there. Five of the last eight nightlies have been blocked: signing the
+  command line) has run there. `8b34f24` (the GIF beside every strip, the advice when a walk does
+  not step) matched its hash, and when it was run nothing was installed and the file was gone from
+  Downloads afterwards. Six of the last nine nightlies have been blocked: signing the
   installer, or an exclusion the owner sets in their security software, is what would end this.
 - Not tried on the PC: the Export "replace?" question, and a sheet that wraps (only through the
   command line there, not through the dialog).
