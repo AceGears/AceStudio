@@ -242,19 +242,65 @@ int cmdDownload(const Args& a, Output& out, const AiContext& c, const ModelCatal
                        "Installed " + m->name + " in " + store.dir(*m).string() + "\n");
 }
 
+// The --reference values, in the order given (the parser keeps one per line).
+std::vector<std::string> referencePaths(const Args& a) {
+    std::vector<std::string> paths;
+    if (const auto all = a.opt("reference")) {
+        std::size_t from = 0;
+        while (from <= all->size()) {
+            const std::size_t nl = all->find('\n', from);
+            const std::string one = all->substr(from, nl == std::string::npos ? std::string::npos : nl - from);
+            if (!one.empty()) paths.push_back(one);
+            if (nl == std::string::npos) break;
+            from = nl + 1;
+        }
+    }
+    return paths;
+}
+
+// `ai generate` runs FLUX.2 klein instead of SDXL when the chosen model is a
+// klein model, or when reference images are given (only klein can follow them).
+bool wantsKlein(const Args& a, const ModelCatalog& cat) {
+    if (a.opt("reference")) return true;
+    if (const auto id = a.opt("model"))
+        if (const ModelEntry* m = cat.find(*id)) return m->task == "image.klein";
+    return false;
+}
+
 int cmdImageTask(const Args& a, Output& out, const AiContext& c, const ModelCatalog& cat, const std::string& verb) {
-    const std::string task = verb == "remove-bg" ? "background.remove" : verb == "upscale" ? "upscale.esrgan" : "image.generate";
+    const bool klein = verb == "generate" && wantsKlein(a, cat);
+    const std::string task = verb == "remove-bg" ? "background.remove" : verb == "upscale" ? "upscale.esrgan"
+                           : klein ? "image.klein" : "image.generate";
     const auto outPath = a.opt("out");
     if (!outPath) return out.fail(kUsage, "ai " + verb + ": --out is required");
     std::error_code ec;
     if (fs::exists(*outPath, ec) && !a.force) return out.fail(kIo, *outPath + " already exists (use --force)");
     ModelStore store(c.env.modelsDir);
+    // Everything that can be wrong with the request itself is reported before any model
+    // or runtime is looked for: a mistyped option should not read as "model not installed".
+    std::vector<Image> references;
+    if (klein) {
+        if (const auto id = a.opt("model"))
+            if (const ModelEntry* m = cat.find(*id); m && m->task != "image.klein")
+                return out.fail(kUsage, "ai generate: --reference needs a FLUX.2 klein model, and " + m->id + " is not one (try --model flux2-klein-4b)");
+        // Say so instead of silently ignoring what this model cannot do.
+        if (a.opt("negative")) return out.fail(kUsage, "ai generate: FLUX.2 klein takes no --negative prompt; describe what you want instead");
+        if (a.opt("tileable")) return out.fail(kUsage, "ai generate: --tileable needs an SDXL model (omit --reference and choose one with --model)");
+        if (a.opt("init")) return out.fail(kUsage, "ai generate: --init needs an SDXL model; with FLUX.2 klein pass the image as a --reference");
+        const auto paths = referencePaths(a);
+        if (paths.size() > 4) return out.fail(kUsage, "ai generate: at most four --reference images (" + std::to_string(paths.size()) + " given)");
+        for (const std::string& p : paths) {
+            auto img = readPng(p);
+            if (!img) return out.fail(img.error());
+            references.push_back(std::move(img).value());
+        }
+    }
     auto model = pickModel(cat, store, task, a.opt("model"));
     if (!model) return out.fail(model.error());
     json params = {{"model", utf8(store.entryPath(*model.value()))}};
     if (a.flags.count("cpu")) params["device"] = "cpu";
     std::optional<Image> input;
-    if (task != "image.generate") {
+    if (verb != "generate") {
         if (a.positional.size() != 3) return out.fail(kUsage, "ai " + verb + " <input.png> --out <output.png>");
         auto img = readPng(a.positional[2]);
         if (!img) return out.fail(img.error());
@@ -265,9 +311,9 @@ int cmdImageTask(const Args& a, Output& out, const AiContext& c, const ModelCata
         const auto prompt = a.opt("prompt");
         if (!prompt) return out.fail(kUsage, "ai generate: --prompt is required");
         params = {{"model_dir", utf8(store.entryPath(*model.value()))}, {"prompt", *prompt},
-                  {"negative_prompt", a.opt("negative").value_or("")},
                   {"width", optInt(a, "width").value_or(1024)}, {"height", optInt(a, "height").value_or(1024)},
-                  {"steps", optInt(a, "steps").value_or(30)}, {"seed", optInt(a, "seed").value_or(-1)}};
+                  {"steps", optInt(a, "steps").value_or(klein ? 4 : 30)}, {"seed", optInt(a, "seed").value_or(-1)}};
+        if (!klein) params["negative_prompt"] = a.opt("negative").value_or("");
         if (a.flags.count("cpu")) params["device"] = "cpu";
         if (a.opt("guidance")) params["guidance"] = std::stod(*a.opt("guidance"));
         if (auto t = a.opt("tileable")) {
@@ -278,6 +324,8 @@ int cmdImageTask(const Args& a, Output& out, const AiContext& c, const ModelCata
             const ModelEntry* l = cat.find(*lora);
             if (!l || l->kind != "lora" || store.state(*l) != InstallState::Installed)
                 return out.fail(kIo, "LoRA " + *lora + " is not installed");
+            if (!l->requiresModel.empty() && l->requiresModel != model.value()->id)
+                return out.fail(kUsage, "LoRA " + *lora + " is made for " + l->requiresModel + ", not " + model.value()->id);
             params["lora"] = {{"path", utf8(store.entryPath(*l))}, {"scale", l->loraScale}};
         }
         if (auto px = a.opt("pixel")) {
@@ -300,10 +348,11 @@ int cmdImageTask(const Args& a, Output& out, const AiContext& c, const ModelCata
     auto sup = supervisor(c);
     if (!sup) return out.fail(sup.error());
     std::vector<std::pair<std::string, const Image*>> images;
-    if (input) images.push_back({task == "image.generate" ? "init_image" : "input", &*input});
+    if (input) images.push_back({verb == "generate" ? "init_image" : "input", &*input});
+    for (std::size_t i = 0; i < references.size(); ++i) images.push_back({"reference" + std::to_string(i), &references[i]});
     auto j = runJob(*sup.value(), task, params, a.json, images, model.value());
     if (!j) return out.fail(j.error());
-    const std::string outputName = task == "image.generate" ? "image0" : "image";
+    const std::string outputName = verb == "generate" ? "image0" : "image";
     if (int code = saveOutput(out, a, j.value(), outputName, *outPath); code != kOk) return code;
     return out.success({{"path", *outPath}, {"info", j.value()->info}}, "Wrote " + *outPath + "\n");
 }

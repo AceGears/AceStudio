@@ -184,6 +184,9 @@ const char* kUsageText =
     "  ai generate --prompt TEXT --out <png> [--negative TEXT] [--width W --height H] [--steps N]\n"
     "              [--guidance G] [--seed S] [--lora pixel-art-xl] [--pixel 64x64 [--colors 16]]\n"
     "              [--init in.png --strength 0.6] [--tileable x|xy] [--cpu]\n"
+    "              [--model flux2-klein-4b [--reference ref.png]... [--lora pixel-art-klein-lora]]\n"
+    "              FLUX.2 klein follows up to four --reference images (a character, a style,\n"
+    "              a pose). It is chosen when --reference is given. Default steps: 4.\n"
     "\n"
     "Existing files are never overwritten unless --force is given.\n";
 
@@ -202,7 +205,9 @@ std::optional<Args> parseArgs(int argc, char** argv, std::string& err) {
         else if (s == "-h" || s == "--help") { a.positional = {"help"}; return a; }
         else if (s.rfind("--", 0) == 0) {
             if (i + 1 >= argc) { err = "Missing value for " + s; return std::nullopt; }
-            a.options[s.substr(2)] = argv[++i];
+            // --reference may be given several times; the values are kept in order, one per line.
+            if (s == "--reference" && a.options.count("reference")) a.options["reference"] += "\n" + std::string(argv[++i]);
+            else a.options[s.substr(2)] = argv[++i];
         } else a.positional.push_back(std::move(s));
     }
     return a;

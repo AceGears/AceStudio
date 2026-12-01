@@ -726,5 +726,22 @@ endif()
 run(1 fx render flame)                                    # no --out
 run(1 fx frobnicate)
 
+# ai generate with reference images (FLUX.2 klein). No model is installed here, so only the
+# request itself can be checked: a mistake in it is a usage error (1), reported before any model
+# is looked for; a sound request then fails with "not installed" (2).
+set(REF "${WORKDIR}/f0.png")
+set(GEN ai generate --prompt "a lantern" --out "${WORKDIR}/gen.png")
+run(1 ${GEN} --reference "${REF}" --negative blurry)      # klein has no negative prompt
+run(1 ${GEN} --reference "${REF}" --tileable xy)
+run(1 ${GEN} --reference "${REF}" --init "${REF}")
+run(1 ${GEN} --reference "${REF}" --model sdxl-base-1.0)  # only klein follows references
+run(1 ${GEN} --reference "${REF}" --reference "${REF}" --reference "${REF}" --reference "${REF}" --reference "${REF}")   # five
+run(2 ${GEN} --reference "${WORKDIR}/no-such.png")        # unreadable reference
+run(2 ${GEN} --reference "${REF}" --reference "${REF}")   # sound request, no klein model installed
+run(2 ${GEN} --model flux2-klein-4b)                      # klein by name, without references
+if(EXISTS "${WORKDIR}/gen.png")
+    message(FATAL_ERROR "ai generate wrote a file although nothing could be generated")
+endif()
+
 message(STATUS "cli_smoke passed")
 

@@ -4,6 +4,15 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
 
 ## [0.10.0] — 2026-11-01 — Premium AI game asset studio (unreleased)
 
+### Added
+- `acestudio-cli ai generate` can use FLUX.2 klein and its reference images, which until now only
+  the app could: `--reference ref.png` (up to four, in order) and `--model flux2-klein-4b`.
+  klein is chosen when a reference is given; its default is 4 steps. Options klein cannot honour
+  (`--negative`, `--tileable`, `--init`) are refused with the reason rather than ignored, and a
+  LoRA made for another model is refused. Mistakes in the request are reported before any model
+  is looked for. Not built locally into a real generation: the request checks are covered by
+  `cli_smoke`; an end-to-end run with the model needs the test PC.
+
 ### Fixed
 - A crash while the app closed with a document open: a closing view told the AI service, already
   deleted, that drawing had stopped. Found by the UI audit's crash report
