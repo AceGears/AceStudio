@@ -1162,7 +1162,10 @@ ClipCheck checkClip(const Clip& clip) {
         // the wave; its top rows empty without anything being cut off.
         const bool bentFish = clip.body == Body::Swimmer && clip.name == "retarget";
         if (clip.name != "roll" && clip.name != "flap" && clip.name != "fly" && clip.body != Body::Flyer && !bentFish) {
-            const TopRegionCheck top = topRegionPresence(clip.frames);
+            // Separate drawings never match pixel for pixel: there a close colour is the part, and
+            // it counts as lost when under 40% of it is found (measured on 80 generated walk and
+            // run frames of one character: 72% and more found; a head painted over: 12% and less).
+            const TopRegionCheck top = clip.redrawn ? topRegionPresence(clip.frames, 0.60, 64) : topRegionPresence(clip.frames);
             if (!top.framesLost.empty())
                 r.issues.push_back("The top part of the sprite (head, horns or wing tip) loses " +
                                    std::to_string(static_cast<int>(std::lround((1.0 - top.minPresence) * 100))) + "% of its pixels in frame " +
@@ -1279,7 +1282,8 @@ std::string stepAdvice(const Clip& clip, const ClipCheck& check) {
     if (!check.legsBarelyMove && !check.legsOnlySlide) return {};
     return "The " + clip.name + " does not step: this character needs drawn poses. Draw or generate the contact and passing poses "
            "and join them as a cycle (command line: cycle), or redraw each frame from this one with FLUX.2 klein and the "
-           "sprite as a reference (command line: ai generate --reference). Watch it play before using it.";
+           "sprite as a reference (command line: ai generate --reference) and align the pictures into a strip (command line: "
+           "frames). Watch it play before using it.";
 }
 
 } // namespace acestudio::motion

@@ -625,3 +625,60 @@ TEST_CASE("Lua renders the code-made effects", "[script][pixelfx]") {
     INFO(errorOf(r));
     REQUIRE(r);
 }
+
+TEST_CASE("Lua cuts pictures off a flat background and aligns them into a strip", "[script][framestrip]") {
+    auto r = run(R"(
+        local function picture(x, y, reach)
+          local img = ace.image(256, 256, '#afb0b3')
+          img:rect(x + 24, y, 48, 84, '#e6b48c')
+          img:rect(x, y + 84, 96, 48, '#5a3c8c')
+          img:rect(x, y + 132, 36, 60, '#283cc8')
+          img:rect(x + 60, y + 132, 36, 60, '#283cc8')
+          if reach > 0 then img:rect(x + 96, y + 96, reach, 12, '#5a3c8c') end
+          return img
+        end
+        local a, b = picture(40, 30, 0), picture(90, 50, 48)
+        local strip = ace.frames_to_strip({a, b}, {height = 48, ms = 120, name = 'walk'})
+        assert(#strip.frames == 2 and #strip.durations == 2 and strip.durations[2] == 120)
+        assert(strip.cell_w == 50 and strip.cell_h == 50 and strip.ground_row == 48 and strip.anchor_column == 25)
+        assert(strip.frames[1].width == 50 and strip.frames[1].height == 50)
+        assert(strip.frames[1]:hex(25, 5) == '#e6b48cff' and strip.frames[1]:hex(0, 0) == '#00000000')
+        assert(strip.loops and #strip.notes == 0 and type(strip.issues) == 'table')
+        assert(strip.body == 'biped')
+        local s2 = strip.sources[2]
+        assert(s2.x == 90 and s2.y == 50 and s2.w == 144 and s2.h == 192 and s2.scale == 0.25)
+        assert(s2.width == 36 and s2.height == 48 and s2.left == 13 and s2.top == 1)
+        assert(s2.background == '#AFB0B3' and s2.enclosed_pixels == 0 and not s2.touches_edge)
+
+        local fixed = ace.frames_to_strip({a, b}, {height = 48, cell = '80x84', margin = 4, anchor = 'centre', mirror = true, loop = false})
+        assert(fixed.cell_w == 80 and fixed.cell_h == 84 and fixed.ground_row == 79 and fixed.anchor_column == 40 and not fixed.loops)
+        local each = ace.frames_to_strip({a, b}, {height = 48, fit_each = true, colors = 3, scale_from = nil})
+        assert(#each.frames == 2)
+        assert(ace.frames_to_strip({a, b}, {height = 48, scale_from = 2}).sources[1].scale == 0.25)
+        assert(not pcall(ace.frames_to_strip, {}))
+        assert(not pcall(ace.frames_to_strip, {a}, {anchor = 'nose'}))
+        assert(not pcall(ace.frames_to_strip, {a}, {height = 48, cell = '20x50'}))
+        assert(not pcall(ace.frames_to_strip, {a, b}, {height = 48, scale_from = 3}))
+        assert(not pcall(ace.frames_to_strip, {a, 'b.png'}))
+
+        local fence = ace.image(96, 64, '#afb0b3')
+        fence:rect(16, 12, 8, 40, '#785032'); fence:rect(72, 12, 8, 40, '#785032')
+        fence:rect(16, 20, 64, 6, '#785032'); fence:rect(16, 38, 64, 6, '#785032')
+        local cut = ace.cutout(fence)
+        assert(cut.image.width == 64 and cut.image.height == 40)
+        assert(cut.x == 16 and cut.y == 12 and cut.w == 64 and cut.h == 40 and cut.scale == 1)
+        assert(cut.enclosed_patches == 1 and cut.enclosed_pixels == 576 and #cut.notes == 1)
+        assert(cut.background == '#AFB0B3' and cut.tolerance == 3 and cut.pieces == 1 and cut.specks_removed == 0)
+        assert(cut.image:hex(32, 18) == '#afb0b3ff')        -- between the rails: left in
+        local key = ace.cutout(fence, {key = true, height = 20})
+        assert(key.image.width == 32 and key.image.height == 20 and key.scale == 0.5 and #key.notes == 0)
+        assert(key.image:hex(16, 9) == '#00000000')         -- cut out
+        assert(not pcall(ace.cutout, fence, {height = 500}))
+        assert(not pcall(ace.cutout, fence, {tolerance = 300}))
+        -- A picture that was cut out before passes through.
+        local again = ace.cutout(cut.image)
+        assert(again.already_transparent and again.background == nil and again.image.width == 64)
+    )");
+    INFO(errorOf(r));
+    REQUIRE(r);
+}

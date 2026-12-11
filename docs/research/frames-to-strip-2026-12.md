@@ -1,0 +1,62 @@
+# Generated pictures to a sprite strip: what the rules are and where they come from
+
+December 2026. Belongs to `core/include/acestudio/core/FrameStrip.h`, `acestudio-cli frames` and
+`acestudio-cli cutout`.
+
+## Why
+
+[The walk failure](walk-animation-failure-2026-11.md) ended with a walk that worked: every frame
+redrawn by FLUX.2 klein from reference frames. The generator returns one picture per frame, 1024
+px square, the figure wherever and at whatever size it drew it, on a flat background. Turning
+those pictures into a strip that plays took scripts written outside AceStudio (cut, scale, align).
+This is that work as a part of AceStudio, with its rules measured rather than guessed.
+
+## What was measured
+
+198 generated pictures from one game project: a hero in walk and run frames for eight directions,
+four villagers and three creatures on black; about forty props and buildings on grey; a few sheets,
+textures and scenes. Nearly all from FLUX.2 klein, some from SDXL. The pictures are the user's and
+are not in this repository; the tests draw their own.
+
+| Question | Finding | Rule |
+|---|---|---|
+| How flat is a "flat" background? | On pictures with one, 99% of the border lies within 4 of the border's median colour (largest channel difference), all of it within 8. On textures and scenes 0 to 24% of the border lies within 8; on the flattest picture with a subject touching the border, 83%. | Background colour: the median of a 4 px border band. No flat background: less than half the border within 8 of it; refused. |
+| What tolerance? | A hero on black: the cut removes 80.4% of the picture at tolerance 3 and 82.0% at 24. The 1.6% between is the dark outline, 8% of the figure. This is finding 6 of the walk note. | Tolerance: the border's own noise (99th percentile) + 2, between 3 and 12. Came out as 3 to 7 on 188 pictures, 9 or 10 on two. A larger value is the caller's choice. |
+| Does a plain border flood hold? | No. On the hero it ran through gaps one pixel wide in the outline into the black shirt and belt: 10,301 px in one frame. | The background is followed only through openings wider than 4 px (every 5 x 5 block of background colour connected to the border). |
+| Can a gap be told from a drawn part of the same colour? | No. Patches of the background colour inside the figures (five and more a frame, looked at in four frames) differ from the background by 0.1 to 2.6 levels in mean, most by about 1, with a spread of 0.8 to 1.4 against the background's 0.7. The grey between fence rails (30,078 px) and under a well's roof (64,350 px) differs by 1.2 and 0.5. | They are left in and counted, and the result says so. `key` (the background is a colour the subject does not contain) cuts them out, 64 px and larger at 1024 px. With `key` the flood also follows hairline gaps. |
+| How large is a stray speck? | 142 pictures cut: the largest stray piece was 0.18% of the main piece. The smallest real detached part (petals around a creature) was 0.39%. | Pieces under 1/400 of the largest are dropped. |
+| Why a light rim after reduction? | Props on grey reduced four times showed a light line around them at the measured tolerance: the generator blends the edge into the background over a pixel or two. At tolerance 24 the rim was gone, but 24 eats outlines on black. | When a picture is reduced, up to 2 px at the cut-out's edge are removed where they are within 24 of the background colour. No more than 2 px of anything is lost. |
+| Does it match the hand-built sheet? | 64 frames (walk and run, four directions each) against the sheet the scripts made: silhouettes overlap 85 to 99%, positions differ by at most one pixel, the feet stand on the same row in every frame. | - |
+| Does the head check hold for redrawn frames? | No. `topRegionPresence` compares pixels exactly; redrawn frames never match, so it reported the head as lost in every strip. With a colour tolerance of 64 the heads in 80 frames were found to 72% and more; a head painted over in the trousers' colour to 12% and less. | Strips set `Clip::redrawn`; `checkClip` then uses tolerance 64 and reports a head as lost under 40% found. |
+
+All 198 pictures were then run through `acestudio-cli cutout`: 190 were cut, 8 refused for having
+no flat background (three textures, three ground pictures, a shop front and a crowded prop
+sheet), none crashed. Eight 1024 px pictures become a strip in 0.6 s on two cores.
+
+## What the strip does
+
+- One scale for all frames: the figure of the reference frame (the median height, or a named
+  frame) becomes `height` pixels; `fitEach` scales each frame on its own.
+- Reduction is an area average over opaque pixels only, with exact integer arithmetic, so the same
+  pictures give the same pixels on every compiler. A pixel is opaque when at least half of it was.
+- The feet (each frame's lowest row) stand `margin` pixels above the cell's bottom edge.
+- The head, taken as the middle of what the top 42% of the figure holds, sits on the cell's middle
+  column; or the middle of the whole figure, for a run that leans. Because the anchor is always the
+  middle column, strips of different widths share one pivot.
+
+## What it does not do
+
+- **Black, grey and nothing else were measured.** No picture on white or on a key colour such as
+  magenta was among the 198. The rules do not depend on the colour, but that is reasoning, not a run.
+- **One character.** The frame alignment and the head check were measured on one chibi hero. The
+  42% head band suits its proportions; a tall figure with raised arms would be anchored on its arms.
+- **A background with a gradient or a vignette** is not one colour: such a picture is refused, or
+  cut along the gradient. `ai remove-bg` (BiRefNet) is the tool for it.
+- **A drawn shadow stays** unless the tolerance is raised (24 removed the two that were tried).
+  Nothing says that a shadow is there.
+- **A jump loses its height:** every frame stands on the ground row.
+- **A scene with a dark or plain border** can pass as a picture with a flat background and come
+  out barely cut. The result says when the subject touches the picture's edge.
+- **No dialog in the app.** Core, command line, Lua and MCP only.
+- Not run on the test PC, and not yet on pictures made by `ai generate --reference` in one go:
+  the 198 pictures were generated earlier by the same model through a script.

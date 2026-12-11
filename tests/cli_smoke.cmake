@@ -674,6 +674,125 @@ if(NOT anim_preview STREQUAL "ui_idle.gif" OR NOT anim_advice_type STREQUAL "ARR
 endif()
 run(2 animate "${WORKDIR}/ui.png" --out "${WORKDIR}/anim" --action idle)     # refuses to overwrite
 run(1 animate "${WORKDIR}/ui.png" --out "${WORKDIR}/anim" --action moonwalk)
+# ---- frames and cutout: generated pictures to a strip, without AI
+file(MAKE_DIRECTORY "${WORKDIR}/gen")
+file(WRITE "${WORKDIR}/gen/draw.lua" [=[
+-- "Generated" pictures: a figure on a flat grey background, drawn at different places.
+local function picture(name, x, y, reach)
+  local img = ace.image(256, 256, "#afb0b3")
+  img:rect(x + 24, y, 48, 84, "#e6b48c")
+  img:rect(x, y + 84, 96, 48, "#5a3c8c")
+  img:rect(x, y + 132, 36, 60, "#283cc8")
+  img:rect(x + 60, y + 132, 36, 60, "#283cc8")
+  if reach > 0 then img:rect(x + 96, y + 96, reach, 12, "#5a3c8c") end
+  img:save(name)
+end
+picture("f1.png", 40, 30, 0)
+picture("f2.png", 90, 50, 48)
+-- A fence: the background shows between its rails (48 x 12 = 576 px).
+local fence = ace.image(96, 64, "#afb0b3")
+fence:rect(16, 12, 8, 40, "#785032")
+fence:rect(72, 12, 8, 40, "#785032")
+fence:rect(16, 20, 64, 6, "#785032")
+fence:rect(16, 38, 64, 6, "#785032")
+fence:save("fence.png")
+-- A painted scene: no flat background.
+local scene = ace.image(64, 64)
+local colours = {"#287838", "#966e46", "#5a8cc8", "#dcd2a0"}
+for y = 0, 63 do
+  for x = 0, 63 do scene:set(x, y, colours[(x // 3 + y // 5) % 4 + 1]) end
+end
+scene:save("scene.png")
+]=])
+run(0 run "${WORKDIR}/gen/draw.lua")
+set(G "${WORKDIR}/gen")
+run(0 --json frames "${G}/f1.png" "${G}/f2.png" --out "${WORKDIR}/strip" --name hero_walk --action walk --height 48 --ms 120)
+string(JSON fr_n GET "${LAST_OUT}" frames)
+string(JSON fr_w GET "${LAST_OUT}" frameWidth)
+string(JSON fr_h GET "${LAST_OUT}" frameHeight)
+string(JSON fr_ground GET "${LAST_OUT}" groundRow)
+string(JSON fr_anchor GET "${LAST_OUT}" anchorColumn)
+string(JSON fr_ms GET "${LAST_OUT}" durations 1)
+string(JSON fr_src_w GET "${LAST_OUT}" sources 1 bounds 2)
+string(JSON fr_bg GET "${LAST_OUT}" sources 0 background)
+string(JSON fr_notes LENGTH "${LAST_OUT}" notes)
+string(JSON fr_check TYPE "${LAST_OUT}" check issues)
+if(NOT fr_n EQUAL 2 OR NOT fr_w EQUAL 50 OR NOT fr_h EQUAL 50 OR NOT fr_ground EQUAL 48 OR NOT fr_anchor EQUAL 25
+   OR NOT fr_ms EQUAL 120 OR NOT fr_src_w EQUAL 144 OR NOT fr_bg STREQUAL "#AFB0B3" OR NOT fr_notes EQUAL 0 OR NOT fr_check STREQUAL "ARRAY")
+    message(FATAL_ERROR "frames reported the wrong strip: ${LAST_OUT}")
+endif()
+foreach(ext png gif json)
+    if(NOT EXISTS "${WORKDIR}/strip/hero_walk.${ext}")
+        message(FATAL_ERROR "frames did not write hero_walk.${ext}: ${LAST_OUT}")
+    endif()
+endforeach()
+file(READ "${WORKDIR}/strip/hero_walk.json" fr_json)
+string(JSON fr_image GET "${fr_json}" image)
+string(JSON fr_preview GET "${fr_json}" preview)
+if(NOT fr_image STREQUAL "hero_walk.png" OR NOT fr_preview STREQUAL "hero_walk.gif")
+    message(FATAL_ERROR "frames json does not name its strip and preview: ${fr_json}")
+endif()
+run(2 frames "${G}/f1.png" "${G}/f2.png" --out "${WORKDIR}/strip" --name hero_walk --height 48)   # refuses to overwrite
+run(0 frames "${G}/f1.png" "${G}/f2.png" --out "${WORKDIR}/strip" --name hero_walk --height 48 --cell 80x84 --margin 4 --anchor centre --mirror --force)
+run(1 frames --out "${WORKDIR}/strip2")                                                            # no pictures
+run(1 frames "${G}/f1.png" "${G}/f2.png")                                                          # no --out
+run(1 frames "${G}/f1.png" "${G}/f2.png" --out "${WORKDIR}/strip2" --anchor nose)
+run(1 frames "${G}/f1.png" "${G}/f2.png" --out "${WORKDIR}/strip2" --height 48 --cell 20x50)       # the figure does not fit
+run(1 frames "${G}/f1.png" "${G}/f2.png" --out "${WORKDIR}/strip2" --height 48 --scale-from 3)     # no such frame
+run(1 frames "${G}/f1.png" "${G}/f2.png" --out "${WORKDIR}/strip2" --height 48 --scale-from 1 --fit-each)
+run(1 --json frames "${G}/f1.png" "${G}/scene.png" --out "${WORKDIR}/strip2")                      # no flat background
+string(JSON fr_err GET "${LAST_OUT}" error)
+if(NOT fr_err MATCHES "frame 2: no flat background")
+    message(FATAL_ERROR "frames should name the picture it cannot cut: ${LAST_OUT}")
+endif()
+run(2 frames "${G}/f1.png" "${G}/missing.png" --out "${WORKDIR}/strip2")
+if(EXISTS "${WORKDIR}/strip2/frames.png")
+    message(FATAL_ERROR "a refused frames call wrote a strip")
+endif()
+set(many "")
+foreach(i RANGE 1 205)
+    list(APPEND many "${G}/f1.png")
+endforeach()
+run(1 --json frames ${many} --out "${WORKDIR}/strip2" --height 48 --cell 80x84)                     # 205 x 80 px: wider than an image may be
+string(JSON fr_err GET "${LAST_OUT}" error)
+if(NOT fr_err MATCHES "16400 px wide")
+    message(FATAL_ERROR "frames should refuse a strip wider than an image may be: ${LAST_OUT}")
+endif()
+# The fence keeps the grey between its rails unless the background is a key colour; either way it says so.
+run(0 --json frames "${G}/fence.png" --out "${WORKDIR}/strip3" --name fence)
+string(JSON fence_notes LENGTH "${LAST_OUT}" notes)
+string(JSON fence_inside GET "${LAST_OUT}" sources 0 enclosedPixels)
+if(NOT fence_notes EQUAL 1 OR NOT fence_inside EQUAL 576)
+    message(FATAL_ERROR "frames should say that the background colour was left inside the fence: ${LAST_OUT}")
+endif()
+run(0 --json cutout "${G}/fence.png" --out "${WORKDIR}/fence_cut.png")
+string(JSON co_w GET "${LAST_OUT}" width)
+string(JSON co_h GET "${LAST_OUT}" height)
+string(JSON co_inside GET "${LAST_OUT}" enclosedPixels)
+string(JSON co_notes LENGTH "${LAST_OUT}" notes)
+string(JSON co_x GET "${LAST_OUT}" source 0)
+if(NOT co_w EQUAL 64 OR NOT co_h EQUAL 40 OR NOT co_inside EQUAL 576 OR NOT co_notes EQUAL 1 OR NOT co_x EQUAL 16 OR NOT EXISTS "${WORKDIR}/fence_cut.png")
+    message(FATAL_ERROR "cutout reported the wrong cut: ${LAST_OUT}")
+endif()
+run(2 cutout "${G}/fence.png" --out "${WORKDIR}/fence_cut.png")                                    # refuses to overwrite
+run(0 --json cutout "${G}/fence.png" --out "${WORKDIR}/fence_key.png" --key --height 20)
+string(JSON co_w GET "${LAST_OUT}" width)
+string(JSON co_notes LENGTH "${LAST_OUT}" notes)
+string(JSON co_scale GET "${LAST_OUT}" scale)
+if(NOT co_w EQUAL 32 OR NOT co_notes EQUAL 0 OR NOT co_scale EQUAL 0.5)
+    message(FATAL_ERROR "cutout --key --height reported the wrong cut: ${LAST_OUT}")
+endif()
+file(SHA256 "${WORKDIR}/fence_cut.png" h_fence_cut)
+file(SHA256 "${WORKDIR}/fence_key.png" h_fence_key)
+if(h_fence_cut STREQUAL h_fence_key)
+    message(FATAL_ERROR "cutout --key should differ from the plain cut")
+endif()
+run(1 cutout "${G}/scene.png" --out "${WORKDIR}/scene_cut.png")                                    # no flat background
+run(1 cutout "${G}/fence.png" --out "${WORKDIR}/fence_big.png" --height 500)                       # never enlarged
+run(1 cutout "${G}/fence.png")                                                                     # no --out
+run(1 cutout "${G}/fence.png" --out "${WORKDIR}/fence_t.png" --tolerance 300)
+run(2 cutout "${G}/missing.png" --out "${WORKDIR}/none.png")
+
 file(MAKE_DIRECTORY "${WORKDIR}/level.assets")
 file(COPY "${T}/grass.png" DESTINATION "${WORKDIR}/level.assets")
 file(WRITE "${WORKDIR}/level.acemap" "{\"format\":\"acestudio.map\",\"version\":1,\"width\":2,\"height\":2,\"tileWidth\":16,\"tileHeight\":16,

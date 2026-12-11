@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <deque>
 #include <sstream>
 
@@ -521,7 +522,7 @@ PingPongCheck detectPingPong(const std::vector<Image>& frames, double sameBelow)
     return r;
 }
 
-TopRegionCheck topRegionPresence(const std::vector<Image>& frames, double maxLoss) {
+TopRegionCheck topRegionPresence(const std::vector<Image>& frames, double maxLoss, int colourTolerance) {
     TopRegionCheck r;
     if (frames.empty()) return r;
     const Image& f0 = frames.front();
@@ -593,7 +594,13 @@ TopRegionCheck topRegionPresence(const std::vector<Image>& frames, double maxLos
                     if (hit + left <= bestHit) break;   // cannot beat the best offset any more
                     --left;
                     const int tx = px + dx, ty = py + dy;
-                    if (tx >= 0 && ty >= 0 && tx < w && ty < h && f.pixel(tx, ty) == f0.pixel(px, py)) ++hit;
+                    if (tx < 0 || ty < 0 || tx >= w || ty >= h) continue;
+                    const Rgba8 found = f.pixel(tx, ty), part = f0.pixel(px, py);
+                    const bool close = colourTolerance > 0 && found.a != 0 &&
+                                       std::abs(int{found.r} - int{part.r}) <= colourTolerance &&
+                                       std::abs(int{found.g} - int{part.g}) <= colourTolerance &&
+                                       std::abs(int{found.b} - int{part.b}) <= colourTolerance;
+                    if (close || found == part) ++hit;
                 }
                 bestHit = std::max(bestHit, hit);
             }

@@ -724,6 +724,81 @@ std::vector<Tool> aceStudioTools(const ToolEnv& envIn) {
                      b.overwrite();
                      return fromCli(runCliConfirm(*envPtr, b.args, call));
                  }});
+    t.push_back({"frames_to_strip", "Generated pictures to a sprite strip (no AI)",
+                 std::string("Turns pictures with one figure each on a flat background (as an image model draws them) into a "
+                             "sprite strip. Each picture is cut off its background, all are brought to one scale, the feet stand "
+                             "on one row and the head (or the figure's middle) sits on the cell's middle column, so every strip "
+                             "of a character has the same pivot. Writes <name>.png (the strip), <name>.gif (to watch) and "
+                             "<name>.json (cell, ground row, what the cut found per picture, automatic checks). Outlines close "
+                             "to the background colour are kept. The result says when the background colour was left inside "
+                             "the figures: `key` cuts it out everywhere when the figure does not use that colour.") + kPathNote,
+                 obj({{"images", strings("The pictures (PNG), in play order")},
+                      {"out", str("Output folder")},
+                      {"name", str("File name of the strip, without a folder (default frames)")},
+                      {"action", str("What the motion is, so that it is checked as that: walk, run, idle, ...")},
+                      {"height", integer("The figure's height in the strip, in pixels (default: as drawn; never enlarged)", 1, 4096)},
+                      {"cell", str("Cell size as WxH, e.g. 80x84 (default: the smallest that holds every frame)")},
+                      {"margin", integer("Pixels under the feet, and around the figure in an automatic cell (default 1)", 0, 64)},
+                      {"anchor", oneOf("What stays on one column (default head; centre for a run, which leans)", {"head", "centre"})},
+                      {"scale_from", integer("The picture (from 1) whose figure sets the scale (default: the median height)", 1)},
+                      {"fit_each", boolean("Scale every figure to the height on its own (pictures drawn at different sizes)")},
+                      {"frame_ms", integer("Frame duration in ms (default 100)", 10, 60000)},
+                      {"loop", boolean("Whether the strip loops (default true)")},
+                      {"mirror", boolean("Flip every frame left to right")},
+                      {"colors", integer("Reduce all frames to one shared palette of this many colours", 2, 256)},
+                      {"tolerance", integer("Largest channel difference from the background colour that is still background "
+                                            "(default: measured from the border; 24 also removes a drawn shadow)", 1, 255)},
+                      {"key", boolean("The background is a colour the figure does not contain: cut it out everywhere")},
+                      {"edge", integer("Pixels of soft edge to trim (default: 2 when the frames are reduced)", 0, 16)},
+                      {"largest", boolean("Keep only the largest piece of each picture")},
+                      {"overwrite", kOverwrite}},
+                     {"images", "out"}),
+                 writes(),
+                 [envPtr](const json& a, const ToolCall& call) {
+                     ArgBuilder b{*envPtr, a, {"frames"}, {}};
+                     if (!b.paths("images", nullptr, 0) || !b.path("out", "--out")) return badArgs(b.error);
+                     for (const auto& [k, f] : std::vector<std::pair<std::string, const char*>>{
+                              {"name", "--name"}, {"action", "--action"}, {"height", "--height"}, {"cell", "--cell"},
+                              {"margin", "--margin"}, {"anchor", "--anchor"}, {"scale_from", "--scale-from"}, {"frame_ms", "--ms"},
+                              {"colors", "--colors"}, {"tolerance", "--tolerance"}, {"edge", "--edge"}})
+                         b.opt(k, f);
+                     b.flag("fit_each", "--fit-each");
+                     b.flag("mirror", "--mirror");
+                     b.flag("key", "--key");
+                     b.flag("largest", "--largest");
+                     if (!a.value("loop", true)) b.args.push_back("--no-loop");
+                     b.overwrite();
+                     return fromCli(runCliConfirm(*envPtr, b.args, call));
+                 }});
+    t.push_back({"picture_cutout", "Cut a subject off a flat background (no AI)",
+                 std::string("Cuts the subject of a picture off its flat background without AI and trims the result to the "
+                             "subject. The tolerance is measured from the background's own noise, so outlines close to the "
+                             "background colour stay (a black outline on black). The result says when the background colour "
+                             "was left inside the subject (between fence rails, under a roof): `key` cuts it out everywhere "
+                             "when the subject does not use that colour. Pictures without a flat background are refused: "
+                             "use ai_remove_background for those.") + kPathNote,
+                 obj({{"image", str("The picture (PNG)")},
+                      {"out", str("Output PNG")},
+                      {"height", integer("Reduce the subject to this height in pixels (never enlarged)", 1, 4096)},
+                      {"tolerance", integer("Largest channel difference from the background colour that is still background "
+                                            "(default: measured from the border; 24 also removes a drawn shadow)", 1, 255)},
+                      {"key", boolean("The background is a colour the subject does not contain: cut it out everywhere")},
+                      {"edge", integer("Pixels of soft edge to trim (default: 2 when the picture is reduced)", 0, 16)},
+                      {"largest", boolean("Keep only the largest piece")},
+                      {"overwrite", kOverwrite}},
+                     {"image", "out"}),
+                 writes(),
+                 [envPtr](const json& a, const ToolCall& call) {
+                     ArgBuilder b{*envPtr, a, {"cutout"}, {}};
+                     if (!b.path("image") || !b.path("out", "--out")) return badArgs(b.error);
+                     b.opt("height", "--height");
+                     b.opt("tolerance", "--tolerance");
+                     b.opt("edge", "--edge");
+                     b.flag("key", "--key");
+                     b.flag("largest", "--largest");
+                     b.overwrite();
+                     return fromCli(runCliConfirm(*envPtr, b.args, call));
+                 }});
     // ---------------------------------------------------------- rigs, vector shapes, palette lock
     auto readProject = [envPtr](std::vector<std::string> cmd) {
         return [envPtr, cmd](const json& a, const ToolCall& call) {

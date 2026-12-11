@@ -613,6 +613,8 @@ TEST_CASE("A walk whose legs barely move is reported", "[motion][check]") {
     const std::string tip = stepAdvice(walkOf({0, 1, 0, 1}), weak);
     CHECK(tip.find("walk does not step") != std::string::npos);
     CHECK(tip.find("drawn poses") != std::string::npos);
+    // Redrawn frames come one per picture: the advice names the command that makes them a strip.
+    CHECK(tip.find("command line: frames") != std::string::npos);
 
     // The same figure taking real steps is not.
     const ClipCheck steps = checkClip(walkOf({0, 5, 0, 5}));
@@ -630,4 +632,33 @@ TEST_CASE("A walk whose legs barely move is reported", "[motion][check]") {
     tiny.name = "walk"; tiny.body = Body::Biped;
     for (int k = 0; k < 4; ++k) { tiny.frames.push_back(biped()); tiny.durations.push_back(100); }
     CHECK_FALSE(checkClip(tiny).legsBarelyMove);
+}
+
+// Found on the first strips made from generated pictures (frames, 2026-12):
+// every frame is a drawing of its own, its colours never equal another
+// frame's, and the head check, which compares pixels exactly, reported the
+// head as lost in every strip.
+TEST_CASE("Frames that are separate drawings are compared by close colours, not pixel for pixel", "[motion][check]") {
+    // The same pose drawn twice: the second a shade darker, as a generator redraws it.
+    const auto shade = [](const Image& img, int by) {
+        Image out = img;
+        for (Rgba8& p : out.pixels())
+            if (p.a > 0) p = Rgba8{static_cast<std::uint8_t>(p.r - by), static_cast<std::uint8_t>(p.g - by), static_cast<std::uint8_t>(p.b - by), 255};
+        return out;
+    };
+    const auto topPartIssues = [](const Clip& c) {
+        int n = 0;
+        for (const std::string& issue : checkClip(c).issues) n += issue.find("The top part of the sprite") != std::string::npos ? 1 : 0;
+        return n;
+    };
+    Clip c;
+    c.name = "walk"; c.body = Body::Biped; c.loops = true;
+    c.frames = {stridingFigure(0), shade(stridingFigure(5), 4), stridingFigure(0), shade(stridingFigure(5), 4)};
+    c.durations = {100, 100, 100, 100};
+    CHECK(topPartIssues(c) == 1);       // moved pixels (a rig) must keep their colours: the head counts as lost
+    c.redrawn = true;
+    CHECK(topPartIssues(c) == 0);       // separate drawings: the head is there
+    // A head that really is missing is still reported: frame 2 drawn without it.
+    c.frames[1].fillRect({0, 0, 40, 14}, Rgba8::transparent());
+    CHECK(topPartIssues(c) == 1);
 }

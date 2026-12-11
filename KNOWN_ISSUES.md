@@ -12,7 +12,24 @@ pixel or two and bobs the body; it does not read as walking. The side view of th
 steps properly. Since 2026-11-30 the animation check reports it ("The legs barely move"), so it is
 no longer passed silently, but the walk itself is not improved. What worked for that character was
 redrawing each frame with FLUX.2 klein from reference frames (now possible from the command line
-with `ai generate --reference`) and generating the in-betweens from neighbouring pairs.
+with `ai generate --reference`) and generating the in-betweens from neighbouring pairs. Since
+2026-12-11 `acestudio-cli frames` turns those pictures into an aligned strip.
+
+## Generated pictures to a strip (`frames`, `cutout`; added 2026-12-11)
+
+- Measured on pictures with black and grey backgrounds only (198 pictures, one game project,
+  one hero). White and key-colour backgrounds were not tried.
+- A gap and a drawn part of the background's colour look the same. Patches of that colour inside
+  the subject are left in and reported; `--key` cuts them out. On black, `--key` would also cut
+  out a black shirt.
+- A drawn shadow stays unless `--tolerance` is raised (24 removed the two that were tried), and
+  nothing says that a shadow is there.
+- A background with a gradient or a vignette is refused or cut badly: use `ai remove-bg`.
+- Every frame stands on the ground row, so a jump loses its height.
+- The head is taken as the top 42% of the figure, which suits a chibi hero; a tall figure with
+  raised arms would be anchored on its arms (`--anchor centre` avoids that).
+- No dialog in the app. The MCP tools are compiled by CI and not exercised. Not run on the test
+  PC, and not yet fed by `ai generate --reference` in one go.
 
 ## Effect Generator on the test PC (29 November 2026)
 

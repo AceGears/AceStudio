@@ -128,6 +128,10 @@ struct Clip {
     int depthPops = 0;
     // A biped seen from the front or back: its two steps mirror each other.
     bool frontView = false;
+    // Every frame is a drawing of its own (generated or drawn poses), not
+    // one drawing whose pixels were moved: no pixel of one frame need equal
+    // a pixel of another, so the checks compare shapes instead of colours.
+    bool redrawn = false;
 };
 
 // Animates a sprite (transparent background expected). Errors when the

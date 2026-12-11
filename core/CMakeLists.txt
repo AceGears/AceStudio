@@ -29,6 +29,7 @@ add_library(acestudio_core STATIC
     src/SpriteMotion.cpp
     src/CycleStabilize.cpp
     src/Inbetween.cpp
+    src/FrameStrip.cpp
     src/StyleProfile.cpp
     src/WorldMap.cpp
     src/EngineExport.cpp

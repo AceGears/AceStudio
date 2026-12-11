@@ -188,6 +188,12 @@ struct TopRegionCheck {
     int worstFrame = 0;
     std::vector<int> framesLost;   // frames that lost more than `maxLoss` of it
 };
-TopRegionCheck topRegionPresence(const std::vector<Image>& frames, double maxLoss = 0.40);
+// `colourTolerance`: how far (largest channel difference) a pixel may be from
+// the part's colour and still count as found. 0 = the same colour, for one
+// drawing whose pixels were moved. Frames that are separate drawings
+// (generated or drawn poses) never match pixel for pixel: with 64, the heads
+// in 80 generated walk and run frames of one character were found to 72%
+// and more, and a head painted over in the trousers' colour to 12% and less.
+TopRegionCheck topRegionPresence(const std::vector<Image>& frames, double maxLoss = 0.40, int colourTolerance = 0);
 
 } // namespace acestudio

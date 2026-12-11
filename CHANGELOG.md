@@ -5,6 +5,33 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
 ## [0.10.0] — 2026-11-01 — Premium AI game asset studio (unreleased)
 
 ### Added
+- **Generated pictures to a sprite strip, without AI** (`core/FrameStrip.h`). An image model draws
+  one frame per picture, wherever and at whatever size it likes. `acestudio-cli frames
+  <picture.png>... --out <folder> [--height H] [--cell WxH] [--anchor head|centre] [--action walk]`
+  cuts each picture off its flat background, brings all to one scale, stands the feet on one row
+  and puts the head (or the figure's middle) on the cell's middle column, so every strip of a
+  character shares one pivot. It writes the strip, a GIF to watch and JSON (cell, ground row, what
+  the cut found per picture, the animation checks). `acestudio-cli cutout <picture.png> --out
+  <png>` does the cut alone, for props. Also `ace.frames_to_strip` and `ace.cutout` in Lua, and
+  the MCP tools `frames_to_strip` and `picture_cutout`.
+  - The cut measures its tolerance from the background's own noise, so an outline close to the
+    background colour stays (black on black, which the old border cut with tolerance 24 ate); it
+    does not run through hairline gaps in an outline; it drops stray specks; and when a picture
+    is reduced it first trims up to 2 px of blended rim, which otherwise shows as a halo.
+  - A gap that shows the background and a drawn part of the same colour cannot be told apart, so
+    such patches are left in, counted and reported. `--key` cuts them out when the background is
+    a colour the subject does not contain. `--tolerance 24` also removes a drawn shadow.
+  - Pictures without a flat background are refused with the reason; a subject that touches the
+    picture's edge is reported.
+  - The rules come from 198 generated pictures of a real game project (190 cut, 8 refused, none
+    crashed); the strips match the sheet that hand-written scripts made from the same pictures to
+    within a pixel. Numbers and limits: `docs/research/frames-to-strip-2026-12.md`. Run on this
+    machine's build of the core and the CLI; the Lua functions are tested; the MCP tools are
+    compiled by CI and not exercised; there is no dialog in the app; not run on the test PC.
+- Animation check: frames that are separate drawings (`Clip::redrawn`, set by `frames`) are no
+  longer compared pixel for pixel by the head check, which reported the head as lost in every
+  strip of generated frames. A close colour now counts there, and a head that really is missing
+  is still reported.
 - `acestudio-cli animate` writes a GIF beside every strip (`<name>_<action>.gif`, named as
   `preview` in the JSON), so a clip can be watched and not only looked at frame by frame. When a
   walk, run or sprint does not step (legs barely move, or only slide), it now says so in plain

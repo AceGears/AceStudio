@@ -9,6 +9,7 @@
 #include "acestudio/core/Document.h"
 #include "acestudio/core/Editor.h"
 #include "acestudio/core/FileUtil.h"
+#include "acestudio/core/FrameStrip.h"
 #include "acestudio/core/DirectionSet.h"
 #include "acestudio/core/Mocap.h"
 #include "acestudio/core/MotionLibrary.h"
@@ -1087,6 +1088,130 @@ void bind(sol::state_view lua, Runtime& rt) {
         for (std::size_t i = 0; i < slices.size(); ++i)
             t[i + 1] = lv.create_table_with("name", slices[i].name, "x", slices[i].rect.x, "y", slices[i].rect.y, "w", slices[i].rect.w, "h", slices[i].rect.h);
         return t;
+    };
+    // ---- Pictures off a flat background, and generated frames into a strip (FrameStrip.h)
+    // ace.cutout(img, {tolerance=, key=, edge=, largest=, height=}) and
+    // ace.frames_to_strip({img, ...}, {height=, cell="WxH", margin=, anchor="head"|"centre", scale_from=, fit_each=,
+    //                                  ms=, loop=, mirror=, colors=, name=, and the cut options}).
+    const auto cutOptions = [](const sol::optional<sol::table>& opts) {
+        frames::CutOptions c;
+        if (!opts) return c;
+        const sol::table& t = *opts;
+        c.tolerance = t["tolerance"].get_or(0);
+        if (c.tolerance < 0 || c.tolerance > 255) fail("tolerance is 0 (measured from the border) to 255");
+        c.key = t["key"].get_or(false);
+        c.largestOnly = t["largest"].get_or(false);
+        if (sol::optional<int> edge = t["edge"]; edge) {
+            if (*edge < 0 || *edge > 16) fail("edge is 0 to 16");
+            c.edge = *edge;
+        }
+        return c;
+    };
+    const auto noteTable = [](sol::state_view& lv, const std::vector<std::string>& notes) {
+        sol::table t = lv.create_table();
+        for (std::size_t i = 0; i < notes.size(); ++i) t[i + 1] = notes[i];
+        return t;
+    };
+    // The cut keeps the picture and several bytes of working memory per pixel.
+    const auto cutRoom = [](const Image& img) { return static_cast<std::size_t>(img.width()) * static_cast<std::size_t>(img.height()) * 20; };
+    ace["cutout"] = [cutOptions, noteTable, cutRoom](const LImage& img, sol::optional<sol::table> opts, sol::this_state ts) {
+        const int height = opts ? (*opts)["height"].get_or(0) : 0;
+        const frames::CutOptions cut = cutOptions(opts);
+        ensureRoom(cutRoom(img.img));
+        const frames::CutOut c = unwrap(frames::cutOut(img.img, cut, height));
+        sol::state_view lv(ts);
+        sol::table res = lv.create_table();
+        res["image"] = LImage{c.image};
+        res["x"] = c.cut.bounds.x;
+        res["y"] = c.cut.bounds.y;
+        res["w"] = c.cut.bounds.w;
+        res["h"] = c.cut.bounds.h;
+        res["scale"] = c.scale;
+        if (!c.cut.alreadyTransparent) res["background"] = c.cut.background.toHex(false);
+        res["tolerance"] = c.cut.tolerance;
+        res["already_transparent"] = c.cut.alreadyTransparent;
+        res["pieces"] = c.cut.pieces;
+        res["specks_removed"] = c.cut.specksRemoved;
+        res["enclosed_patches"] = c.cut.enclosedPatches;
+        res["enclosed_pixels"] = c.cut.enclosedPixels;
+        res["touches_edge"] = c.cut.touchesEdge;
+        res["notes"] = noteTable(lv, c.notes);
+        return res;
+    };
+    ace["frames_to_strip"] = [cutOptions, noteTable, cutRoom](sol::table images, sol::optional<sol::table> opts, sol::this_state ts) {
+        std::vector<Image> pictures;
+        std::size_t room = 0, largest = 0;
+        for (std::size_t i = 1; i <= images.size(); ++i) {
+            const LImage* img = imageField(images[i]);
+            if (!img) fail("frames_to_strip takes a list of images; item " + std::to_string(i) + " is not one");
+            pictures.push_back(img->img);
+            const std::size_t bytes = static_cast<std::size_t>(img->img.width()) * static_cast<std::size_t>(img->img.height()) * 4;
+            room += bytes;
+            largest = std::max(largest, cutRoom(img->img));
+        }
+        const frames::CutOptions cut = cutOptions(opts);
+        frames::StripOptions o;
+        if (opts) {
+            const sol::table& t = *opts;
+            o.height = t["height"].get_or(0);
+            o.margin = t["margin"].get_or(1);
+            o.fitEach = t["fit_each"].get_or(false);
+            o.scaleFrom = t["scale_from"].get_or(0) - 1;      // pictures count from 1; none = the median height
+            o.frameMs = t["ms"].get_or(100);
+            o.loops = t["loop"].get_or(true);
+            o.mirror = t["mirror"].get_or(false);
+            o.colors = t["colors"].get_or(0);
+            o.name = t["name"].get_or(std::string("frames"));
+            const std::string anchor = t["anchor"].get_or(std::string("head"));
+            if (anchor == "centre" || anchor == "center") o.anchor = frames::Anchor::Centre;
+            else if (anchor != "head") fail("anchor is \"head\" or \"centre\"");
+            if (const std::string cell = t["cell"].get_or(std::string()); !cell.empty()) {
+                const auto x = cell.find('x');
+                if (x == std::string::npos) fail("cell is \"WxH\"");
+                try {
+                    o.cellWidth = std::stoi(cell.substr(0, x));
+                    o.cellHeight = std::stoi(cell.substr(x + 1));
+                } catch (const std::exception&) {
+                    fail("cell is \"WxH\"");
+                }
+                if (o.cellWidth < 1 || o.cellHeight < 1) fail("cell is \"WxH\", at least 1x1");
+            }
+            if (o.margin < 0 || o.margin > 64) fail("margin is 0 to 64");
+            if (o.frameMs < 10 || o.frameMs > 60000) fail("ms is 10 to 60000");
+            if (o.fitEach && o.scaleFrom >= 0) fail("scale_from and fit_each cannot be used together");
+        }
+        ensureRoom(room + largest);
+        const frames::StripResult r = unwrap(frames::framesToStrip(pictures, cut, o));
+        const motion::ClipCheck chk = motion::checkClip(r.clip);
+        sol::state_view lv(ts);
+        sol::table frameList = lv.create_table(), durations = lv.create_table(), sources = lv.create_table();
+        for (std::size_t i = 0; i < r.clip.frames.size(); ++i) {
+            frameList[i + 1] = LImage{r.clip.frames[i]};
+            durations[i + 1] = r.clip.durations[i];
+            const frames::StripFrame& f = r.frames[i];
+            sol::table s = lv.create_table_with("x", f.source.x, "y", f.source.y, "w", f.source.w, "h", f.source.h, "scale", f.scale,
+                                                "width", f.width, "height", f.height, "left", f.x, "top", f.y);
+            if (!f.alreadyTransparent) s["background"] = f.background.toHex(false);
+            s["tolerance"] = f.tolerance;
+            s["specks_removed"] = f.specksRemoved;
+            s["enclosed_patches"] = f.enclosedPatches;
+            s["enclosed_pixels"] = f.enclosedPixels;
+            s["touches_edge"] = f.touchesEdge;
+            sources[i + 1] = s;
+        }
+        sol::table res = lv.create_table();
+        res["frames"] = frameList;
+        res["durations"] = durations;
+        res["sources"] = sources;
+        res["cell_w"] = r.cellWidth;
+        res["cell_h"] = r.cellHeight;
+        res["ground_row"] = r.groundRow;
+        res["anchor_column"] = r.anchorColumn;
+        res["loops"] = r.clip.loops;
+        res["body"] = std::string(motion::toString(r.clip.body));
+        res["notes"] = noteTable(lv, r.notes);
+        res["issues"] = noteTable(lv, chk.issues);
+        return res;
     };
     // ---- 3D motion onto a sprite (ADR-ANIM-002): the motion library and retarget
     // Effects made by code (PixelFx.h): ace.pixel_fx_list() and

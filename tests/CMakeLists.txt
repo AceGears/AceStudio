@@ -41,6 +41,7 @@ add_executable(acestudio_core_tests
     test_part_rig.cpp
     test_cycle.cpp
     test_inbetween.cpp
+    test_frame_strip.cpp
     test_rig.cpp
     test_rig_skin.cpp
     test_vector.cpp

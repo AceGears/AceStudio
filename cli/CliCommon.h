@@ -108,6 +108,8 @@ int cmdUiKit(const Args& a, Output& out);
 int cmdAnimate(const Args& a, Output& out);
 int cmdCycle(const Args& a, Output& out);
 int cmdInbetween(const Args& a, Output& out);
+int cmdFrames(const Args& a, Output& out);
+int cmdCutout(const Args& a, Output& out);
 int cmdEffect(const Args& a, Output& out);
 int cmdFx(const Args& a, Output& out);
 int cmdRetarget(const Args& a, Output& out);
