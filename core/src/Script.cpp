@@ -1090,7 +1090,7 @@ void bind(sol::state_view lua, Runtime& rt) {
         return t;
     };
     // ---- Pictures off a flat background, and generated frames into a strip (FrameStrip.h)
-    // ace.cutout(img, {tolerance=, key=, edge=, largest=, height=}) and
+    // ace.cutout(img, {tolerance=, key=, shadow=, edge=, largest=, height=}) and
     // ace.frames_to_strip({img, ...}, {height=, cell="WxH", margin=, anchor="head"|"centre", scale_from=, fit_each=,
     //                                  ms=, loop=, mirror=, colors=, name=, and the cut options}).
     const auto cutOptions = [](const sol::optional<sol::table>& opts) {
@@ -1101,6 +1101,7 @@ void bind(sol::state_view lua, Runtime& rt) {
         if (c.tolerance < 0 || c.tolerance > 255) fail("tolerance is 0 (measured from the border) to 255");
         c.key = t["key"].get_or(false);
         c.largestOnly = t["largest"].get_or(false);
+        c.shadow = t["shadow"].get_or(false);
         if (sol::optional<int> edge = t["edge"]; edge) {
             if (*edge < 0 || *edge > 16) fail("edge is 0 to 16");
             c.edge = *edge;
@@ -1134,6 +1135,7 @@ void bind(sol::state_view lua, Runtime& rt) {
         res["specks_removed"] = c.cut.specksRemoved;
         res["enclosed_patches"] = c.cut.enclosedPatches;
         res["enclosed_pixels"] = c.cut.enclosedPixels;
+        res["shadow_pixels"] = c.cut.shadowPixels;
         res["touches_edge"] = c.cut.touchesEdge;
         res["notes"] = noteTable(lv, c.notes);
         return res;
@@ -1196,6 +1198,7 @@ void bind(sol::state_view lua, Runtime& rt) {
             s["specks_removed"] = f.specksRemoved;
             s["enclosed_patches"] = f.enclosedPatches;
             s["enclosed_pixels"] = f.enclosedPixels;
+            s["shadow_pixels"] = f.shadowPixels;
             s["touches_edge"] = f.touchesEdge;
             sources[i + 1] = s;
         }

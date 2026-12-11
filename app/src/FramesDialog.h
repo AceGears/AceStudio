@@ -85,6 +85,7 @@ private:
     QSpinBox* m_tolerance = nullptr;
     QSpinBox* m_colors = nullptr;
     QCheckBox* m_key = nullptr;
+    QCheckBox* m_shadow = nullptr;
     QCheckBox* m_mirror = nullptr;
     QLineEdit* m_name = nullptr;
     QPushButton* m_openButton = nullptr;

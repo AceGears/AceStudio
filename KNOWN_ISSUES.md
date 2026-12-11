@@ -27,15 +27,16 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
   limit would have emptied 8,101 px of drawn lines). A real gap under 5 px wide therefore stays
   as a sliver of the background's colour, in `frames`, `cutout` and, since 2026-12-11, in sheets
   cut with `slice --cells`. `--key` cuts them where the background is a key colour.
-- A drawn shadow stays unless `--tolerance` is raised (24 removed the two that were tried), and
-  nothing says that a shadow is there.
+- A drawn shadow is found and reported, and removed only with `--shadow`, because a grey rock
+  without an outline on a grey background fits the same description (one such mistake and one
+  scene among 17 pictures flagged). On dark backgrounds shadows are not looked for.
 - A background with a gradient or a vignette is refused or cut badly: use `ai remove-bg`.
 - Every frame stands on the ground row, so a jump loses its height.
 - The head is taken as the top 42% of the figure, which suits a chibi hero; a tall figure with
   raised arms would be anchored on its arms (`--anchor centre` avoids that).
 - Joining several strips into one project is a command-line step (`frames --project ... --append`).
-  The dialog opens one strip as a new document and cannot add to an open one; Lua has no
-  function for it.
+  The dialog opens one strip as a new document and cannot add to an open one; in Lua it is done
+  by hand with `doc:add_frame`, `doc:set_cel` and `doc:add_tag`.
 - The dialog (**Animation › Frames from Pictures…**) is compiled by CI and opened by the UI audit
   there; nobody has used it. The MCP tools are compiled by CI and not exercised. Nothing of this
   has run on the test PC, and it has not yet been fed by `ai generate --reference` in one go.

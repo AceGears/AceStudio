@@ -1037,3 +1037,187 @@ TEST_CASE("Strips with one cell go onto one document, a tag each", "[framestrip]
     CHECK(m.find("80 x 84") != std::string::npos);
     CHECK(m.find("26 x 50") != std::string::npos);
 }
+
+// Many made-up pictures, sizes and options: whatever the input, a cut only
+// ever makes pixels transparent, and a strip keeps its promises.
+TEST_CASE("Random pictures: the cut only removes, and every strip frame stands on the ground row", "[framestrip][random]") {
+    unsigned seed = 20261211u;
+    const auto next = [&seed](int below) {
+        seed = seed * 1664525u + 1013904223u;
+        return static_cast<int>((seed >> 8) % static_cast<unsigned>(below));
+    };
+    int cutsMade = 0, stripsMade = 0;
+    for (int round = 0; round < 60; ++round) {
+        const int w = 24 + next(120), h = 24 + next(120);
+        const Rgba8 bg{channel(next(256)), channel(next(256)), channel(next(256)), 255};
+        std::vector<Image> pictures;
+        for (int k = 0; k < 1 + next(3); ++k) {
+            Image img = backdrop(w, h, bg, next(4));
+            for (int r = 0; r < 1 + next(6); ++r) {
+                const Rgba8 c{channel(next(256)), channel(next(256)), channel(next(256)), 255};
+                const int x = next(w), y = next(h);
+                img.fillRect({x, y, 1 + next(w - x), 1 + next(h - y)}, c);
+            }
+            if (next(4) == 0) img.fillRect({next(w), next(h), 3, 3}, Rgba8::transparent());
+            pictures.push_back(std::move(img));
+        }
+        CutOptions cut;
+        cut.key = next(2) == 1;
+        cut.largestOnly = next(3) == 0;
+        cut.tolerance = next(3) == 0 ? 1 + next(40) : 0;
+        cut.edge = next(3) == 0 ? next(4) : CutOptions::kAutoEdge;
+        cut.gap = next(4);
+        for (const Image& img : pictures) {
+            auto res = cutBackground(img, cut);
+            if (!res) {
+                CHECK(res.error().code == ErrorCode::InvalidArgument);   // refused with a reason, never broken
+                continue;
+            }
+            ++cutsMade;
+            const CutResult& r = res.value();
+            REQUIRE(r.image.width() == w);
+            REQUIRE(r.image.height() == h);
+            CHECK(r.pieces >= 1);
+            CHECK(r.bounds == r.image.opaqueBounds());
+            CHECK_FALSE(r.bounds.empty());
+            int changed = 0;
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x) {
+                    const Rgba8 p = r.image.pixel(x, y);
+                    if (p != img.pixel(x, y) && p != Rgba8::transparent()) ++changed;
+                }
+            CHECK(changed == 0);
+        }
+        StripOptions o;
+        o.height = next(3) == 0 ? 0 : 8 + next(40);
+        o.anchor = next(2) == 1 ? Anchor::Centre : Anchor::Head;
+        o.margin = next(4);
+        o.mirror = next(2) == 1;
+        o.fitEach = next(4) == 0;
+        o.colors = next(4) == 0 ? 2 + next(14) : 0;
+        auto strip = framesToStrip(pictures, cut, o);
+        if (!strip) {
+            CHECK(strip.error().code == ErrorCode::InvalidArgument);
+            continue;
+        }
+        ++stripsMade;
+        const StripResult& s = strip.value();
+        REQUIRE(s.clip.frames.size() == pictures.size());
+        CHECK(s.groundRow == s.cellHeight - 1 - o.margin);
+        CHECK(s.anchorColumn == s.cellWidth / 2);
+        for (std::size_t i = 0; i < s.clip.frames.size(); ++i) {
+            const Image& f = s.clip.frames[i];
+            CHECK(f.width() == s.cellWidth);
+            CHECK(f.height() == s.cellHeight);
+            const IntRect b = f.opaqueBounds();
+            REQUIRE_FALSE(b.empty());
+            CHECK(b.y + b.h - 1 == s.groundRow);              // the feet stand on the ground row
+            CHECK(b.w == s.frames[i].width);
+            CHECK(b.h == s.frames[i].height);
+            CHECK(b.x == s.frames[i].x);
+            if (o.height > 0) CHECK(s.frames[i].scale <= 1.0);   // never enlarged
+        }
+    }
+    // The rounds must not all end in refusals, or nothing was checked.
+    CHECK(cutsMade > 40);
+    CHECK(stripsMade > 15);
+}
+
+// Fourteen of about fifty generated props and buildings stood on a shadow
+// drawn onto the background: a darker shade of the background's own colour,
+// beside the subject. That description found them, and nothing else.
+TEST_CASE("A drawn shadow is found and left in; asked, it is removed", "[framestrip][cut][shadow]") {
+    const Rgba8 shadow{140, 141, 143, 255};            // the background's grey at 80%
+    Image img = backdrop(128, 96, kGrey, 1);
+    img.fillRect({40, 60, 70, 12}, shadow);            // under and to the right of the subject: 70 x 12
+    img.fillRect({30, 20, 40, 48}, kOutline);
+    img.fillRect({32, 22, 36, 44}, kRed);
+    // 840 px of shadow, of which the subject covers 30 x 8.
+    const int shadowArea = 70 * 12 - 30 * 8;
+    SECTION("left in and counted") {
+        auto res = cutBackground(img);
+        REQUIRE(res);
+        CHECK(res.value().shadowPixels == shadowArea);
+        CHECK(res.value().image.pixel(100, 66) == shadow);
+        CHECK(res.value().bounds == IntRect{30, 20, 80, 52});
+        auto one = cutOut(img);
+        REQUIRE(one);
+        REQUIRE(one.value().notes.size() == 1);
+        CHECK(one.value().notes[0].find("drawn shadow") != std::string::npos);
+        CHECK(one.value().notes[0].find("600 px") != std::string::npos);
+        auto strip = framesToStrip({img, img});
+        REQUIRE(strip);
+        REQUIRE(strip.value().notes.size() == 1);
+        CHECK(strip.value().notes[0].find("drawn shadow") != std::string::npos);
+        CHECK(strip.value().notes[0].find("2 of 2 frames") != std::string::npos);
+        CHECK(strip.value().frames[1].shadowPixels == shadowArea);
+    }
+    SECTION("removed when asked") {
+        CutOptions o;
+        o.shadow = true;
+        auto res = cutBackground(img, o);
+        REQUIRE(res);
+        CHECK(res.value().shadowPixels == shadowArea);
+        CHECK(res.value().image.pixel(100, 66).a == 0);
+        CHECK(res.value().image.pixel(45, 67) == kOutline);      // the subject is whole
+        CHECK(res.value().bounds == IntRect{30, 20, 40, 48});
+        CHECK(res.value().pieces == 1);
+        auto one = cutOut(img, o);
+        REQUIRE(one);
+        CHECK(one.value().notes.empty());
+    }
+}
+
+TEST_CASE("What is not a darker shade of the background beside the subject is not a shadow", "[framestrip][cut][shadow]") {
+    SECTION("a dark part of another hue") {
+        Image img = backdrop(128, 96, kGrey, 1);
+        img.fillRect({30, 20, 40, 48}, kRed);
+        img.fillRect({40, 60, 70, 12}, Rgba8{120, 80, 50, 255});     // wood, not grey
+        CutOptions o;
+        o.shadow = true;
+        auto res = cutBackground(img, o);
+        REQUIRE(res);
+        CHECK(res.value().shadowPixels == 0);
+        CHECK(res.value().image.pixel(100, 66) == Rgba8{120, 80, 50, 255});
+    }
+    SECTION("grey stone inside the subject, away from the background") {
+        Image img = backdrop(128, 96, kGrey, 1);
+        img.fillRect({20, 10, 90, 76}, kOutline);
+        img.fillRect({30, 20, 70, 56}, Rgba8{140, 141, 143, 255});   // the same grey as a shadow, 10 px inside
+        CutOptions o;
+        o.shadow = true;
+        auto res = cutBackground(img, o);
+        REQUIRE(res);
+        CHECK(res.value().shadowPixels == 0);
+        CHECK(res.value().image.pixel(60, 50) == Rgba8{140, 141, 143, 255});
+    }
+    // Seen on a generated stone wall and a stone base: grey stone behind its outline.
+    SECTION("grey stone behind an outline two pixels wide") {
+        Image img = backdrop(128, 96, kGrey, 1);
+        img.fillRect({20, 10, 90, 76}, kOutline);
+        img.fillRect({22, 12, 86, 72}, Rgba8{140, 141, 143, 255});
+        CutOptions o;
+        o.shadow = true;
+        auto res = cutBackground(img, o);
+        REQUIRE(res);
+        CHECK(res.value().shadowPixels == 0);
+        CHECK(res.value().image.pixel(24, 50) == Rgba8{140, 141, 143, 255});
+    }
+    SECTION("a small dark fleck") {
+        Image img = backdrop(128, 96, kGrey, 1);
+        img.fillRect({30, 20, 40, 48}, kRed);                         // 1920 px
+        img.fillRect({70, 60, 2, 2}, Rgba8{140, 141, 143, 255});      // 4 px: under 0.3% of the subject
+        auto res = cutBackground(img);
+        REQUIRE(res);
+        CHECK(res.value().shadowPixels == 0);
+    }
+    SECTION("on a black background nothing is darker") {
+        Image img = backdrop(128, 96, kBlack, 1);
+        img.fillRect({30, 20, 40, 48}, kRed);
+        img.fillRect({40, 60, 70, 12}, Rgba8{14, 14, 14, 255});
+        auto res = cutBackground(img);
+        REQUIRE(res);
+        CHECK(res.value().shadowPixels == 0);
+        CHECK(res.value().image.pixel(100, 66) == Rgba8{14, 14, 14, 255});
+    }
+}

@@ -147,16 +147,27 @@ TEST_CASE("End to end: approved model downloads through the worker and installs"
     }();
     writeFile(dir.path() / "www" / "model.bin", payload);
     // The worker computes the hash; the catalogue entry is unpinned here.
-    std::mt19937 rng(std::random_device{}());
-    const int port = 41000 + static_cast<int>(rng() % 20000);
+    // The server takes a free port itself and prints it once it listens. (A
+    // port picked here and a fixed wait failed on CI: nothing was listening
+    // on the port yet, or the port could not be bound.)
     ProcessSpec http;
     http.program = py.value().executable;
     http.args = py.value().prefixArgs;
-    http.args.insert(http.args.end(), {"-m", "http.server", std::to_string(port), "--bind", "127.0.0.1",
-                                       "--directory", (dir.path() / "www").string()});
+    http.args.insert(http.args.end(),
+                     {"-u", "-c",
+                      "import functools, http.server, sys; "
+                      "handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=sys.argv[1]); "
+                      "server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler); "
+                      "print(server.server_address[1], flush=True); "
+                      "server.serve_forever()",
+                      (dir.path() / "www").string()});
     auto server = Subprocess::start(http);
     REQUIRE(server);
-    std::this_thread::sleep_for(1500ms);
+    REQUIRE(server.value()->waitForLine(30s));
+    const auto lines = server.value()->takeLines(Subprocess::Stream::Stdout);
+    REQUIRE_FALSE(lines.empty());
+    const int port = std::stoi(lines.front());
+    REQUIRE(port > 0);
     // A local test server is plain http; the catalogue only allows https,
     // so build the entry and params directly.
     auto cat = ModelCatalog::parse(miniCatalog("https://placeholder.invalid/m", payload.size(), "")).value();

@@ -20,7 +20,7 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
     is reduced it first trims up to 2 px of blended rim, which otherwise shows as a halo.
   - A gap that shows the background and a drawn part of the same colour cannot be told apart, so
     such patches are left in, counted and reported. `--key` cuts them out when the background is
-    a colour the subject does not contain. `--tolerance 24` also removes a drawn shadow.
+    a colour the subject does not contain.
   - Pictures without a flat background are refused with the reason; a subject that touches the
     picture's edge is reported.
   - The rules come from 198 generated pictures of a real game project (190 cut, 8 refused, none
@@ -40,7 +40,18 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
   bottom-centre pivot those exports write. Run on 64 real generated pictures (walk and run, four
   directions): one project with eight tags, a 640 x 672 sheet, the feet on the same row in all 64
   cells. The MCP tool `frames_to_strip` takes `project`, `tag` and `append` (compiled by CI, not
-  exercised). The dialog and Lua do not have this step yet.
+  exercised). The dialog does not have this step yet; in Lua, `doc:add_frame`, `doc:set_cel`
+  and `doc:add_tag` do it by hand.
+- Drawn shadows: `frames` and `cutout` find a shadow drawn onto the background (a darker shade
+  of the background's own colour that lies open to it), say that it was left in, and remove it
+  with `--shadow` (Lua `shadow = true`, MCP `shadow`, a tick box in the dialog). Run over 190
+  real generated pictures: found in 14 (17 with `--key`); 15 of those 17 are drawn shadows, all
+  looked at; two are mistakes, a grey rock without an outline on a grey background and a scene
+  with a pale border. That is why it is an option and not the default. Not looked for on dark
+  backgrounds.
+- Tests: the end-to-end model download test no longer guesses a port and waits a fixed time for
+  its local server (it failed once on CI with "connection refused"); the server takes a free
+  port and reports it.
 - Sheets on a black background keep their outlines. Cutting a generated sheet into its subjects
   (`slice --cells`, the generator's pose sheets) now uses the same cut as `frames`. On a real
   seven-pose sheet on black, the old cut removed the dark outline all around each figure and ran

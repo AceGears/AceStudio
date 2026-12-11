@@ -675,6 +675,12 @@ TEST_CASE("Lua cuts pictures off a flat background and aligns them into a strip"
         assert(key.image:hex(16, 9) == '#00000000')         -- cut out
         assert(not pcall(ace.cutout, fence, {height = 500}))
         assert(not pcall(ace.cutout, fence, {tolerance = 300}))
+        -- A shadow drawn onto the background is found, and removed when asked.
+        local shadowed = ace.image(128, 96, '#afb0b3')
+        shadowed:rect(40, 60, 70, 12, '#8c8d8f'); shadowed:rect(30, 20, 40, 48, '#c82828')
+        assert(ace.cutout(shadowed).shadow_pixels == 600 and ace.cutout(shadowed).image.width == 80)
+        assert(ace.cutout(shadowed, {shadow = true}).image.width == 40)
+        assert(ace.frames_to_strip({shadowed}, {shadow = true}).sources[1].shadow_pixels == 600)
         -- A picture that was cut out before passes through.
         local again = ace.cutout(cut.image)
         assert(again.already_transparent and again.background == nil and again.image.width == 64)

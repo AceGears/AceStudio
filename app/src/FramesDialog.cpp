@@ -156,12 +156,16 @@ FramesDialog::FramesDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_op
     m_key->setToolTip(tr("Cuts the background's colour out everywhere, also between an arm and the body. Leave it off on a black "
                          "background: a black shirt is the same colour as a gap."));
     form->addRow(QString(), m_key);
+    m_shadow = new QCheckBox(tr("Remove a shadow drawn under the figure"), this);
+    m_shadow->setToolTip(tr("A shadow drawn onto the background is a darker shade of the background's colour. It is left in "
+                            "unless this is ticked; the text above says when one was found."));
+    form->addRow(QString(), m_shadow);
     m_tolerance = new QSpinBox(this);
     m_tolerance->setRange(0, 255);
     m_tolerance->setSpecialValueText(tr("Measured"));
     m_tolerance->setAccessibleName(tr("Background tolerance"));
     m_tolerance->setToolTip(tr("How far a colour may be from the background's and still be cut away. Measured keeps outlines that are "
-                               "close to the background colour; 24 also removes a drawn shadow."));
+                               "close to the background colour."));
     form->addRow(tr("T&olerance:"), m_tolerance);
     m_colors = new QSpinBox(this);
     m_colors->setRange(0, 256);
@@ -203,6 +207,7 @@ FramesDialog::FramesDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_op
     connect(m_motion, &QComboBox::currentIndexChanged, this, later);
     connect(m_ms, &QSpinBox::valueChanged, this, later);
     connect(m_key, &QCheckBox::toggled, this, later);
+    connect(m_shadow, &QCheckBox::toggled, this, later);
     connect(m_tolerance, &QSpinBox::valueChanged, this, later);
     connect(m_colors, &QSpinBox::valueChanged, this, later);
     connect(m_mirror, &QCheckBox::toggled, this, later);
@@ -281,6 +286,7 @@ void FramesDialog::start() {
     fr::CutOptions cut;
     cut.tolerance = m_tolerance->value();
     cut.key = m_key->isChecked();
+    cut.shadow = m_shadow->isChecked();
     fr::StripOptions strip;
     strip.height = m_height->value();
     strip.anchor = m_anchor->currentData().toInt() == 1 ? fr::Anchor::Centre : fr::Anchor::Head;
@@ -364,6 +370,7 @@ void FramesDialog::finished() {
     for (const std::string& note : m_strip.notes) {
         QString text = qs(note);
         text.replace(QStringLiteral(" (command line: --key)"), tr(" (tick the box below)"));
+        text.replace(QStringLiteral(" (command line: --shadow)"), tr(" (tick the box below)"));
         lines << text;
     }
     for (const std::string& issue : outcome->issues) lines << tr("Check: %1").arg(qs(issue));

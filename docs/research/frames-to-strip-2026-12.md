@@ -56,6 +56,28 @@ were not available.
   column; or the middle of the whole figure, for a run that leans. Because the anchor is always the
   middle column, strips of different widths share one pivot.
 
+## Drawn shadows
+
+Generated props often stand on a shadow painted onto the background. It is a darker shade of the
+background's own colour (every channel the background's times one factor between 0.70 and 0.985,
+within 6 levels), it lies open to the background (at least 8 of its pixels border it directly)
+and it is at least 0.3% of the subject. Over the 190 pictures that could be cut:
+
+| | Pictures flagged | Drawn shadows | Mistakes |
+|---|---|---|---|
+| default cut | 14 | 14 | 0 |
+| with `--key` | 17 | 15 | 2: a grey rock without an outline on a grey background (part of the rock would go), and a scene with a pale border |
+
+All 17 were looked at with what would be removed marked. Two earlier versions of the rule were
+dropped on the way: "within 3 px of the background" also took grey stone behind its outline (a
+stone wall, a stone base), and "at least 1% of the subject" missed the shadows of large buildings.
+Ten of the props were then cut with `--shadow --key` and looked at: the shadows are gone and the
+subjects whole. The characters were all on black, where a shadow cannot be darker than the
+background and is not looked for, so they say nothing about mistakes on figures.
+
+Because a grey subject on a grey background can be taken for a shadow, the shadow is reported and
+left in, and removed only with `--shadow`.
+
 ## From strips to a game asset
 
 `frames --project` puts a strip into a project as frames under a tag; strips with one cell go
@@ -73,8 +95,7 @@ Godot or Unity.
   42% head band suits its proportions; a tall figure with raised arms would be anchored on its arms.
 - **A background with a gradient or a vignette** is not one colour: such a picture is refused, or
   cut along the gradient. `ai remove-bg` (BiRefNet) is the tool for it.
-- **A drawn shadow stays** unless the tolerance is raised (24 removed the two that were tried).
-  Nothing says that a shadow is there.
+- **A drawn shadow is only removed when asked** (`--shadow`), see above for why.
 - **A jump loses its height:** every frame stands on the ground row.
 - **A scene with a dark or plain border** can pass as a picture with a flat background and come
   out barely cut. The result says when the subject touches the picture's edge.

@@ -28,6 +28,10 @@ constexpr int kOpaqueFrom = 128;      // alpha from which a pixel counts as draw
 constexpr int kEdgeTolerance = 24;    // soft edge: this close to the background colour
 constexpr int kReducedEdge = 2;       // the soft edge trimmed from pictures that are reduced, in pixels
 constexpr std::int64_t kMaxCutPixels = std::int64_t{8192} * 4096;
+constexpr int kShadowFromLight = 64;  // a drawn shadow is looked for on a background this light or lighter
+constexpr int kShadowDarkest = 700;   // ... as a shade of the background between 70%
+constexpr int kShadowLightest = 985;  // ... and 98.5% of it
+constexpr int kShadowOpenEdge = 8;    // ... with this many pixels bordering the background directly
 
 using Bits = std::vector<std::uint8_t>;   // one byte per pixel, row-major
 
@@ -216,6 +220,45 @@ Result<CutResult> cutBackground(const Image& src, const CutOptions& opt) {
         if (opt.key)
             for (std::size_t i = 0; i < px.size(); ++i)
                 if (patches.label[i] != 0 && patches.area[static_cast<std::size_t>(patches.label[i])] >= minHole) background[i] = 1;
+    }
+
+    // A shadow drawn onto the background: a darker shade of the background's own colour, beside
+    // the subject and open to the background, at least 0.3% of the subject. What it found on 190
+    // generated pictures, and what it takes for a shadow by mistake (a grey rock without an outline
+    // on a grey background): docs/research/frames-to-strip-2026-12.md.
+    if (std::max({out.background.r, out.background.g, out.background.b}) >= kShadowFromLight) {
+        const int bgSum = int{out.background.r} + int{out.background.g} + int{out.background.b};
+        Bits shade(px.size(), 0);
+        int subject = 0;
+        for (std::size_t i = 0; i < px.size(); ++i) {
+            if (background[i]) continue;
+            ++subject;
+            const Rgba8 p = px[i];
+            const int k = (int{p.r} + int{p.g} + int{p.b}) * 1000 / bgSum;   // how dark, in thousandths of the background
+            if (k < kShadowDarkest || k >= kShadowLightest) continue;
+            // A pure shade: every channel is the background's times k, within 6 levels.
+            const bool pure = std::abs(int{p.r} * 1000 - k * int{out.background.r}) <= 6000 &&
+                              std::abs(int{p.g} * 1000 - k * int{out.background.g}) <= 6000 &&
+                              std::abs(int{p.b} * 1000 - k * int{out.background.b}) <= 6000;
+            shade[i] = pure ? 1 : 0;
+        }
+        const Pieces patches = findPieces(shade, w, h, false);
+        // A shadow lies open to the background; stone of the same grey lies behind its outline.
+        std::vector<int> open(patches.area.size(), 0);   // each patch's pixels that border the background directly
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                const std::size_t i = at(x, y);
+                if (patches.label[i] == 0) continue;
+                if ((x > 0 && background[i - 1]) || (x + 1 < w && background[i + 1]) || (y > 0 && background[at(x, y - 1)]) ||
+                    (y + 1 < h && background[at(x, y + 1)]))
+                    ++open[static_cast<std::size_t>(patches.label[i])];
+            }
+        for (std::size_t i = 0; i < px.size(); ++i) {
+            const std::size_t id = static_cast<std::size_t>(patches.label[i]);
+            if (id == 0 || open[id] < kShadowOpenEdge || std::int64_t{patches.area[id]} * 1000 < std::int64_t{subject} * 3) continue;
+            ++out.shadowPixels;
+            if (opt.shadow) background[i] = 1;
+        }
     }
 
     // Soft edge: what is close to the background colour and touches the background, `edge` deep.
@@ -461,6 +504,8 @@ Result<StripResult> framesToStrip(const std::vector<Image>& pictures, const CutO
     int withPatches = 0, most = 0;
     std::size_t mostFrame = 0;
     std::string atEdge;   // the frames whose figure touches its picture's edge, as "2, 4"
+    int withShadow = 0, mostShadow = 0;
+    std::size_t mostShadowFrame = 0;
     for (std::size_t i = 0; i < cuts.size(); ++i) {
         StripFrame& f = out.frames[i];
         f.background = cuts[i].background;
@@ -470,6 +515,14 @@ Result<StripResult> framesToStrip(const std::vector<Image>& pictures, const CutO
         f.enclosedPixels = cuts[i].enclosedPixels;
         f.alreadyTransparent = cuts[i].alreadyTransparent;
         f.touchesEdge = cuts[i].touchesEdge;
+        f.shadowPixels = cuts[i].shadowPixels;
+        if (cuts[i].shadowPixels > 0) {
+            ++withShadow;
+            if (cuts[i].shadowPixels > mostShadow) {
+                mostShadow = cuts[i].shadowPixels;
+                mostShadowFrame = i;
+            }
+        }
         if (cuts[i].touchesEdge) atEdge += (atEdge.empty() ? "" : ", ") + std::to_string(i + 1);
         if (cuts[i].enclosedPatches == 0) continue;
         ++withPatches;
@@ -485,6 +538,11 @@ Result<StripResult> framesToStrip(const std::vector<Image>& pictures, const CutO
                             " frames the background colour also lies inside the figure and was left in (up to " + std::to_string(most) +
                             " px, in frame " + std::to_string(mostFrame + 1) +
                             "). If the figure does not use that colour, cut the frames with the background as a key colour (command line: --key).");
+    if (withShadow > 0 && !c.shadow)
+        out.notes.push_back("In " + std::to_string(withShadow) + " of " + std::to_string(cuts.size()) +
+                            " frames what looks like a drawn shadow was left in (up to " + std::to_string(mostShadow) + " px, in frame " +
+                            std::to_string(mostShadowFrame + 1) +
+                            "): a darker shade of the background beside the figure. It can be removed (command line: --shadow).");
     // Feet cut off by the picture's edge stand on the ground line as if they were whole.
     if (!atEdge.empty())
         out.notes.push_back(std::string("In frame") + (atEdge.find(',') == std::string::npos ? " " : "s ") + atEdge +
@@ -539,6 +597,7 @@ Result<StripFiles> writeStrip(const StripResult& strip, const std::filesystem::p
                         {"specksRemoved", f.specksRemoved},
                         {"enclosedPatches", f.enclosedPatches},
                         {"enclosedPixels", f.enclosedPixels},
+                        {"shadowPixels", f.shadowPixels},
                         {"touchesEdge", f.touchesEdge}});
     }
     const json doc{{"name", name},
@@ -646,6 +705,9 @@ Result<CutOut> cutOut(const Image& picture, const CutOptions& cut, int height) {
         out.image = small.value().copy(left);
     }
     if (out.cut.touchesEdge) out.notes.push_back("The subject touches the edge of the picture: it may be cut off there.");
+    if (out.cut.shadowPixels > 0 && !c.shadow)
+        out.notes.push_back("What looks like a drawn shadow was left in (" + std::to_string(out.cut.shadowPixels) +
+                            " px): a darker shade of the background beside the subject. It can be removed (command line: --shadow).");
     if (out.cut.enclosedPatches > 0 && !c.key)
         out.notes.push_back("The background colour also lies inside the subject and was left in (" + std::to_string(out.cut.enclosedPatches) +
                             (out.cut.enclosedPatches == 1 ? " area, " : " areas, ") + std::to_string(out.cut.enclosedPixels) +

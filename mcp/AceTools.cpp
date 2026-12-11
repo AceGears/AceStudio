@@ -747,8 +747,9 @@ std::vector<Tool> aceStudioTools(const ToolEnv& envIn) {
                       {"mirror", boolean("Flip every frame left to right")},
                       {"colors", integer("Reduce all frames to one shared palette of this many colours", 2, 256)},
                       {"tolerance", integer("Largest channel difference from the background colour that is still background "
-                                            "(default: measured from the border; 24 also removes a drawn shadow)", 1, 255)},
+                                            "(default: measured from the border, which keeps outlines close to that colour)", 1, 255)},
                       {"key", boolean("The background is a colour the figure does not contain: cut it out everywhere")},
+                      {"shadow", boolean("Also remove a shadow drawn onto the background (the result says when one was left in)")},
                       {"edge", integer("Pixels of soft edge to trim (default: 2 when the frames are reduced)", 0, 16)},
                       {"largest", boolean("Keep only the largest piece of each picture")},
                       {"project", str("A project (.acestudio) to put the strip in as frames under a tag, instead of or as well as `out`. "
@@ -773,6 +774,7 @@ std::vector<Tool> aceStudioTools(const ToolEnv& envIn) {
                      b.flag("fit_each", "--fit-each");
                      b.flag("mirror", "--mirror");
                      b.flag("key", "--key");
+                     b.flag("shadow", "--shadow");
                      b.flag("largest", "--largest");
                      if (!a.value("loop", true)) b.args.push_back("--no-loop");
                      b.overwrite();
@@ -789,8 +791,9 @@ std::vector<Tool> aceStudioTools(const ToolEnv& envIn) {
                       {"out", str("Output PNG")},
                       {"height", integer("Reduce the subject to this height in pixels (never enlarged)", 1, 4096)},
                       {"tolerance", integer("Largest channel difference from the background colour that is still background "
-                                            "(default: measured from the border; 24 also removes a drawn shadow)", 1, 255)},
+                                            "(default: measured from the border, which keeps outlines close to that colour)", 1, 255)},
                       {"key", boolean("The background is a colour the subject does not contain: cut it out everywhere")},
+                      {"shadow", boolean("Also remove a shadow drawn onto the background (the result says when one was left in)")},
                       {"edge", integer("Pixels of soft edge to trim (default: 2 when the picture is reduced)", 0, 16)},
                       {"largest", boolean("Keep only the largest piece")},
                       {"overwrite", kOverwrite}},
@@ -803,6 +806,7 @@ std::vector<Tool> aceStudioTools(const ToolEnv& envIn) {
                      b.opt("tolerance", "--tolerance");
                      b.opt("edge", "--edge");
                      b.flag("key", "--key");
+                     b.flag("shadow", "--shadow");
                      b.flag("largest", "--largest");
                      b.overwrite();
                      return fromCli(runCliConfirm(*envPtr, b.args, call));

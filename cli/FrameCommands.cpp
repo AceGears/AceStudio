@@ -30,6 +30,7 @@ std::string readCutOptions(const Args& a, const std::string& cmd, frames::CutOpt
     }
     cut.key = a.flags.count("key") > 0;
     cut.largestOnly = a.flags.count("largest") > 0;
+    cut.shadow = a.flags.count("shadow") > 0;
     return {};
 }
 
@@ -39,7 +40,7 @@ json colourOrNull(Rgba8 c, bool none) { return none ? json(nullptr) : json(c.toH
 
 // frames <picture1.png> [<picture2.png> ...] --out <folder> [--name frames] [--action walk] [--height H]
 //        [--cell WxH] [--margin 1] [--anchor head|centre] [--scale-from N | --fit-each] [--ms 100] [--no-loop]
-//        [--mirror] [--colors N] [--tolerance N] [--key] [--edge N] [--largest]
+//        [--mirror] [--colors N] [--tolerance N] [--key] [--shadow] [--edge N] [--largest]
 //        [--project <file.acestudio> [--tag NAME] [--append]]
 int cmdFrames(const Args& a, Output& out) {
     if (a.positional.size() < 2) return out.fail(kUsage, "frames: expected one or more pictures (one figure each, on a flat background)");
@@ -163,7 +164,7 @@ int cmdFrames(const Args& a, Output& out) {
     return out.success(j, human);
 }
 
-// cutout <picture.png> --out <png> [--tolerance N] [--key] [--edge N] [--largest] [--height H]
+// cutout <picture.png> --out <png> [--tolerance N] [--key] [--shadow] [--edge N] [--largest] [--height H]
 int cmdCutout(const Args& a, Output& out) {
     if (a.positional.size() != 2) return out.fail(kUsage, "cutout: expected one picture");
     const auto outPath = a.opt("out");
@@ -190,7 +191,8 @@ int cmdCutout(const Args& a, Output& out) {
     json j{{"file", png.string()}, {"width", c.image.width()}, {"height", c.image.height()}, {"source", {b.x, b.y, b.w, b.h}},
            {"scale", c.scale}, {"background", colourOrNull(c.cut.background, c.cut.alreadyTransparent)}, {"tolerance", c.cut.tolerance},
            {"alreadyTransparent", c.cut.alreadyTransparent}, {"pieces", c.cut.pieces}, {"specksRemoved", c.cut.specksRemoved},
-           {"enclosedPatches", c.cut.enclosedPatches}, {"enclosedPixels", c.cut.enclosedPixels}, {"touchesEdge", c.cut.touchesEdge},
+           {"enclosedPatches", c.cut.enclosedPatches}, {"enclosedPixels", c.cut.enclosedPixels}, {"shadowPixels", c.cut.shadowPixels},
+           {"touchesEdge", c.cut.touchesEdge},
            {"notes", c.notes}};
     std::string human = "Wrote " + png.string() + " (" + std::to_string(c.image.width()) + " x " + std::to_string(c.image.height());
     if (c.cut.alreadyTransparent) human += "; the picture was cut out already";

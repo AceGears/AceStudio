@@ -316,7 +316,9 @@ model redraws can, but it returns one picture per frame, with the figure whereve
 The dialog tells you when the background's colour was left inside the figures, such as the gap
 between an arm and the body. If your figure does not use that colour, tick **The background is a
 colour the figure does not use**. On a black background leave it off: a black shirt is the same
-colour as a gap. A **Tolerance** of 24 also removes a shadow drawn under the figure.
+colour as a gap. It also tells you when a shadow drawn under the figure was left in; tick
+**Remove a shadow drawn under the figure** to take it out, and look at the result: a grey rock on
+a grey background can be taken for a shadow.
 
 Pictures need a plain background of one colour. Others are refused and named: use **Remove
 background** (the AI model) for those.
@@ -325,7 +327,7 @@ The same from the command line, for one strip and for one picture such as a prop
 
 ```
 acestudio-cli frames walk0.png walk1.png walk2.png walk3.png --out strips --name hero_walk_south --action walk --height 64
-acestudio-cli cutout prop.png --out prop_cut.png --key --tolerance 24
+acestudio-cli cutout prop.png --out prop_cut.png --key --shadow
 ```
 
 With `--cell 80x84` every strip of a character has the same cell and the same pivot. Such strips

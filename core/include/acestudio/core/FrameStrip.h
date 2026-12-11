@@ -35,8 +35,8 @@ struct CutOptions {
     // The largest channel difference from the background colour that still
     // counts as background. 0 = measured from the border (the background's
     // own noise), which keeps outlines and shading that are close to the
-    // background colour. A larger value also removes a drawn shadow, and on
-    // a black background it eats dark outlines.
+    // background colour. A larger value cuts further into soft edges and
+    // pale shadows, and on a black background it eats dark outlines.
     int tolerance = 0;
     // The background is a key colour that the subject does not contain:
     // every patch of it is cut out, also the ones the border does not reach
@@ -62,6 +62,13 @@ struct CutOptions {
     double speckShare = 1.0 / 400.0;
     // Keep only the largest piece.
     bool largestOnly = false;
+    // Remove a shadow drawn onto the background: a patch that is a darker
+    // shade of the background's own colour (down to 70% of it), borders the
+    // background directly and is at least 0.3% of the subject. Off, it is
+    // left in and counted. Not looked for on a dark background, where
+    // nothing is darker. A grey rock without an outline on a grey
+    // background fits the same description: look before using it.
+    bool shadow = false;
 };
 
 struct CutResult {
@@ -77,6 +84,9 @@ struct CutResult {
     // `key`) or cut out (with it).
     int enclosedPatches = 0;
     int enclosedPixels = 0;
+    // What looks like a drawn shadow (see CutOptions::shadow): left in, or
+    // removed when asked.
+    int shadowPixels = 0;
     IntRect bounds;                    // opaque bounds of the result
     // The subject reaches the picture's edge: it may be cut off there, or
     // the picture is a scene and not a subject on a plain background.
@@ -131,6 +141,7 @@ struct StripFrame {
     int specksRemoved = 0;
     int enclosedPatches = 0;
     int enclosedPixels = 0;
+    int shadowPixels = 0;
     bool alreadyTransparent = false;
     bool touchesEdge = false;
 };
