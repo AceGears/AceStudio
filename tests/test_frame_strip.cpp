@@ -282,11 +282,22 @@ TEST_CASE("The soft edge is trimmed to the asked depth", "[framestrip][cut]") {
     img.fillRect({17, 17, 30, 30}, innerRim);
     img.fillRect({18, 18, 28, 28}, kOutline);
     img.fillRect({20, 20, 24, 24}, kRed);
-    SECTION("untrimmed, the rim belongs to the cut-out") {
-        auto res = cutBackground(img);
+    SECTION("with the trim turned off, the rim belongs to the cut-out") {
+        CutOptions o;
+        o.edge = 0;
+        auto res = cutBackground(img, o);
         REQUIRE(res);
         CHECK(res.value().image.pixel(16, 30) == outerRim);
         CHECK(res.value().bounds == IntRect{16, 16, 32, 32});
+    }
+    // A rim all around the subject is what a generator leaves: trimmed without being asked,
+    // whether or not the picture is reduced afterwards (unreduced props kept a pale rim).
+    SECTION("unasked, a rim that runs around the subject is trimmed two pixels deep") {
+        auto res = cutBackground(img);
+        REQUIRE(res);
+        CHECK(res.value().image.pixel(16, 30).a == 0);
+        CHECK(res.value().image.pixel(17, 30) == innerRim);
+        CHECK(res.value().bounds == IntRect{17, 17, 30, 30});
     }
     SECTION("trimmed, only what is close to the background colour goes") {
         CutOptions o;
@@ -297,6 +308,19 @@ TEST_CASE("The soft edge is trimmed to the asked depth", "[framestrip][cut]") {
         CHECK(res.value().image.pixel(17, 30) == innerRim);
         CHECK(res.value().bounds == IntRect{17, 17, 30, 30});
     }
+}
+
+TEST_CASE("Hard-edged art is not trimmed unasked", "[framestrip][cut]") {
+    // Pixel art on grey: one pale edge (its top, a fifth of its outline) is close to the
+    // background colour. That is the art's colour, not a blended rim.
+    const Rgba8 pale{165, 166, 169, 255};
+    Image img = backdrop(64, 64, kGrey, 1);
+    img.fillRect({16, 16, 24, 32}, kRed);
+    img.fillRect({16, 16, 24, 2}, pale);
+    auto res = cutBackground(img);
+    REQUIRE(res);
+    CHECK(res.value().image.pixel(20, 16) == pale);
+    CHECK(res.value().bounds == IntRect{16, 16, 24, 32});
 }
 
 TEST_CASE("The soft-edge trim takes no more than its depth from a part that is close to the background colour",
@@ -684,7 +708,7 @@ TEST_CASE("Generated pictures become a strip: cut, reduced and aligned", "[frame
 
 // Seen on generated props reduced four times: the blended rim around the
 // subject came out as a light halo. Reducing trims it first.
-TEST_CASE("Reducing frames trims their soft edge first, unless told otherwise", "[framestrip][pipeline]") {
+TEST_CASE("Frames lose their blended rim, unless told otherwise", "[framestrip][pipeline]") {
     // A red block 96 x 192 with a rim two pixels wide that is close to the background's grey.
     Image picture = backdrop(256, 256, kGrey, 1);
     picture.fillRect({38, 28, 100, 196}, Rgba8{165, 166, 169, 255});
@@ -708,10 +732,10 @@ TEST_CASE("Reducing frames trims their soft edge first, unless told otherwise", 
         CHECK(res.value().frames[0].source == IntRect{38, 28, 100, 196});
         CHECK(res.value().clip.frames[0].pixel(1, 20) != kRed);
     }
-    SECTION("kept at their size: nothing is trimmed") {
+    SECTION("kept at their size: the rim is trimmed all the same") {
         auto res = framesToStrip({picture}, {}, o);
         REQUIRE(res);
-        CHECK(res.value().frames[0].source == IntRect{38, 28, 100, 196});
+        CHECK(res.value().frames[0].source == IntRect{40, 30, 96, 192});
     }
 }
 

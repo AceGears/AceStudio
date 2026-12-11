@@ -16,8 +16,9 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
   the MCP tools `frames_to_strip` and `picture_cutout`.
   - The cut measures its tolerance from the background's own noise, so an outline close to the
     background colour stays (black on black, which the old border cut with tolerance 24 ate); it
-    does not run through hairline gaps in an outline; it drops stray specks; and when a picture
-    is reduced it first trims up to 2 px of blended rim, which otherwise shows as a halo.
+    does not run through hairline gaps in an outline; it drops stray specks; and where a picture
+    has a blended rim around its subject (and the background is not dark) it trims up to 2 px of
+    it, which otherwise shows as a pale halo.
   - A gap that shows the background and a drawn part of the same colour cannot be told apart, so
     such patches are left in, counted and reported. `--key` cuts them out when the background is
     a colour the subject does not contain.
@@ -52,11 +53,18 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
 - Tests: the end-to-end model download test no longer guesses a port and waits a fixed time for
   its local server (it failed once on CI with "connection refused"); the server takes a free
   port and reports it.
+- Fixed before anyone installed it: the sheet cut of the entry below (nightlies `f615e34` to
+  `e804c59`) left a pale rim around every subject of grey sheets, which the old cut had not.
+  Found by cutting five real grey sheets with the build before and after. The sheet cut now
+  uses the tolerance the sheet's own border shows, as before, together with the new protection
+  against hairline gaps, and a blended rim is trimmed where a picture has one. Grey sheets come
+  out as they did (within 0.9% in pixels, looked at side by side); black sheets keep 3.9 to 4.2%
+  more, their outlines. The same rule now trims the rim of single pictures that are not reduced.
 - Sheets on a black background keep their outlines. Cutting a generated sheet into its subjects
   (`slice --cells`, the generator's pose sheets) now uses the same cut as `frames`. On a real
   seven-pose sheet on black, the old cut removed the dark outline all around each figure and ran
-  through hairline gaps into the belt; the new one keeps both (19,171 px more over the seven
-  figures, 5.1%; one sheet, cut by the build before and the build after). The AI animation dialog's "remove background" uses it too (CI-built, not run). One
+  through hairline gaps into the belt; the new one keeps both (14,759 px more over the seven
+  figures, 4.1%; cut by the build before and the build after). The AI animation dialog's "remove background" uses it too (CI-built, not run). One
   consequence: a band of the background's colour narrower than 5 px that crosses a figure is now
   taken as drawn and stays; before, it was cut as a gap.
 - Animation check: frames that are separate drawings (`Clip::redrawn`, set by `frames`) are no

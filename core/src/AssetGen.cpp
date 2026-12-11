@@ -496,12 +496,14 @@ std::vector<GridCell> extractGrid(const Image& sheet, int cols, int rows, int mi
         if (c.a < 255) { transparent = true; break; }
     Image clean = sheet;
     if (!transparent) {
-        // The cut that keeps outlines close to the background colour and does not run through
-        // hairline gaps (FrameStrip.h). Pieces are sorted out below, so none is dropped here. A
-        // background too noisy for it gets the plain border cut with a tolerance that follows it.
+        // The cut that does not run through hairline gaps (FrameStrip.h), with the tolerance this
+        // sheet's own border shows; it trims a blended rim where the sheet has one. (With the
+        // tighter tolerance of single pictures and no trim, real grey sheets kept a pale rim around
+        // every subject.) Pieces are sorted out below, so none is dropped here. A background too
+        // noisy for it gets the plain border cut.
         frames::CutOptions cut;
         cut.speckShare = 0.0;
-        cut.edge = 0;   // a sheet may be hard-edged pixel art: nothing is trimmed
+        cut.tolerance = backgroundTolerance(sheet);
         if (auto res = frames::cutBackground(sheet, cut); res) clean = std::move(res.value().image);
         else clean = removeBorderBackground(sheet, backgroundTolerance(sheet));
     }

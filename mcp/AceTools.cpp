@@ -750,7 +750,7 @@ std::vector<Tool> aceStudioTools(const ToolEnv& envIn) {
                                             "(default: measured from the border, which keeps outlines close to that colour)", 1, 255)},
                       {"key", boolean("The background is a colour the figure does not contain: cut it out everywhere")},
                       {"shadow", boolean("Also remove a shadow drawn onto the background (the result says when one was left in)")},
-                      {"edge", integer("Pixels of soft edge to trim (default: 2 when the frames are reduced)", 0, 16)},
+                      {"edge", integer("Pixels of soft edge to trim (default: 2 where the picture has a blended rim and its background is not dark)", 0, 16)},
                       {"largest", boolean("Keep only the largest piece of each picture")},
                       {"project", str("A project (.acestudio) to put the strip in as frames under a tag, instead of or as well as `out`. "
                                       "Strips built with one `cell` go into one project, which export_animation turns into a sheet "
@@ -794,7 +794,7 @@ std::vector<Tool> aceStudioTools(const ToolEnv& envIn) {
                                             "(default: measured from the border, which keeps outlines close to that colour)", 1, 255)},
                       {"key", boolean("The background is a colour the subject does not contain: cut it out everywhere")},
                       {"shadow", boolean("Also remove a shadow drawn onto the background (the result says when one was left in)")},
-                      {"edge", integer("Pixels of soft edge to trim (default: 2 when the picture is reduced)", 0, 16)},
+                      {"edge", integer("Pixels of soft edge to trim (default: 2 where the picture has a blended rim and its background is not dark)", 0, 16)},
                       {"largest", boolean("Keep only the largest piece")},
                       {"overwrite", kOverwrite}},
                      {"image", "out"}),

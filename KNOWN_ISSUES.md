@@ -27,6 +27,9 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
   limit would have emptied 8,101 px of drawn lines). A real gap under 5 px wide therefore stays
   as a sliver of the background's colour, in `frames`, `cutout` and, since 2026-12-11, in sheets
   cut with `slice --cells`. `--key` cuts them where the background is a key colour.
+- A blended rim wider than 2 px leaves traces at full size (seen on a well's roof); `--edge 3` or
+  more takes them. On dark backgrounds the rim is left on purpose: it is dark and reads as
+  outline, and real outlines are as close to the background as a rim is.
 - A drawn shadow is found and reported, and removed only with `--shadow`, because a grey rock
   without an outline on a grey background fits the same description (one such mistake and one
   scene among 17 pictures flagged). On dark backgrounds shadows are not looked for.

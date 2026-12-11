@@ -51,9 +51,13 @@ struct CutOptions {
     // drain what lies behind it.
     int gap = 2;
     // Soft edge: up to this many pixels at the cut-out's edge are removed
-    // when they are within 24 of the background colour. That is the
-    // anti-aliased rim, which shows as a halo once the picture is reduced.
-    // kAutoEdge: 0 here; framesToStrip trims 2 px when it reduces the frames.
+    // when they are within 24 of the background colour. That is the rim a
+    // generator blends between subject and background, which shows as a pale
+    // halo. kAutoEdge: 2 px when the picture has such a rim (40% or more of
+    // the subject's boundary is that close to the background) and the
+    // background is not dark; otherwise nothing. On a dark background the
+    // rim is dark and reads as outline, and real outlines are as close to
+    // the background as a rim is.
     static constexpr int kAutoEdge = -1;
     int edge = kAutoEdge;
     // Detached pieces smaller than this share of the largest piece are
@@ -188,8 +192,7 @@ Result<StripFiles> writeStrip(const StripResult& strip, const std::filesystem::p
 Result<Document> stripOnDocument(const StripResult& strip, const std::string& tag, const Document* onto = nullptr);
 
 // One picture: cut out, trimmed to its subject, and reduced to `height`
-// pixels when one is given (never enlarged; the soft edge is trimmed first,
-// as for frames).
+// pixels when one is given (never enlarged).
 struct CutOut {
     Image image;                       // the subject alone
     CutResult cut;                     // what the cut found; its image is the whole picture, cut

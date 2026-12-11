@@ -26,7 +26,8 @@ constexpr int kMinTolerance = 3;      // measured tolerance: the background's no
 constexpr int kMaxAutoTolerance = 12;
 constexpr int kOpaqueFrom = 128;      // alpha from which a pixel counts as drawn
 constexpr int kEdgeTolerance = 24;    // soft edge: this close to the background colour
-constexpr int kReducedEdge = 2;       // the soft edge trimmed from pictures that are reduced, in pixels
+constexpr int kBlendedEdge = 2;       // the blended rim trimmed unasked, in pixels
+constexpr int kBlendedShare = 40;     // ... when this share (%) of the subject's boundary is close to the background colour
 constexpr std::int64_t kMaxCutPixels = std::int64_t{8192} * 4096;
 constexpr int kShadowFromLight = 64;  // a drawn shadow is looked for on a background this light or lighter
 constexpr int kShadowDarkest = 700;   // ... as a shade of the background between 70%
@@ -261,8 +262,31 @@ Result<CutResult> cutBackground(const Image& src, const CutOptions& opt) {
         }
     }
 
+    // The blended rim a generator leaves between subject and background. Unasked, it is trimmed
+    // where the picture has one: where much of the subject's boundary is close to the background
+    // colour (62% and more on generated pictures, none on hard-edged art). Not on a dark
+    // background: there the rim is dark, reads as outline, and real outlines are as close to the
+    // background as a rim is.
+    int edge = opt.edge;
+    if (edge == CutOptions::kAutoEdge) {
+        edge = 0;
+        if (std::max({out.background.r, out.background.g, out.background.b}) >= kShadowFromLight) {
+            std::int64_t boundary = 0, blended = 0;
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x) {
+                    const std::size_t i = at(x, y);
+                    if (background[i]) continue;
+                    if (!((x > 0 && background[i - 1]) || (x + 1 < w && background[i + 1]) || (y > 0 && background[at(x, y - 1)]) ||
+                          (y + 1 < h && background[at(x, y + 1)])))
+                        continue;
+                    ++boundary;
+                    if (deviation(px[i], out.background) <= kEdgeTolerance) ++blended;
+                }
+            if (boundary > 0 && blended * 100 >= boundary * kBlendedShare) edge = kBlendedEdge;
+        }
+    }
     // Soft edge: what is close to the background colour and touches the background, `edge` deep.
-    for (int pass = 0; pass < opt.edge; ++pass) {
+    for (int pass = 0; pass < edge; ++pass) {
         std::vector<std::size_t> rim;
         for (int y = 0; y < h; ++y)
             for (int x = 0; x < w; ++x) {
@@ -482,9 +506,7 @@ Result<StripResult> buildStrip(const std::vector<Image>& figures, const StripOpt
 
 Result<StripResult> framesToStrip(const std::vector<Image>& pictures, const CutOptions& cut, const StripOptions& strip) {
     if (pictures.empty()) return Error{ErrorCode::InvalidArgument, "framesToStrip: no frames"};
-    CutOptions c = cut;
-    // Pictures that are reduced were generated or painted: their blended rim would show as a halo.
-    if (c.edge == CutOptions::kAutoEdge) c.edge = strip.height > 0 ? kReducedEdge : 0;
+    const CutOptions& c = cut;
     std::vector<Image> figures;
     std::vector<CutResult> cuts;
     for (std::size_t i = 0; i < pictures.size(); ++i) {
@@ -681,8 +703,7 @@ Result<Document> stripOnDocument(const StripResult& strip, const std::string& ta
 
 Result<CutOut> cutOut(const Image& picture, const CutOptions& cut, int height) {
     if (height < 0) return Error{ErrorCode::InvalidArgument, "cutOut: the height cannot be negative"};
-    CutOptions c = cut;
-    if (c.edge == CutOptions::kAutoEdge) c.edge = height > 0 ? kReducedEdge : 0;
+    const CutOptions& c = cut;
     auto res = cutBackground(picture, c);
     if (!res) {
         std::string why = res.error().message;

@@ -368,3 +368,26 @@ TEST_CASE("a part in the background's colour behind a hairline gap stays in its 
         CHECK(c.image.pixel(0, 0) == outline);
     }
 }
+
+// Found by cutting real grey sheets with the build before and after the
+// sheet cut changed (2026-12-11): with the tolerance measured as tightly as
+// for single pictures and no trim, every subject kept a pale rim, which the
+// old cut had removed.
+TEST_CASE("a sheet's blended rim does not stay around its subjects", "[gen]") {
+    Image sheet(240, 120, Rgba8{175, 176, 179, 255});
+    for (int y = 0; y < 120; ++y)
+        for (int x = (y * 7) % 5; x < 240; x += 5) sheet.setPixel(x, y, Rgba8{176, 175, 180, 255});   // faint noise
+    const Rgba8 rim{163, 164, 167, 255}, body{40, 120, 60, 255};      // the rim: 12 from the background
+    for (int c = 0; c < 2; ++c) {
+        const int x = 30 + c * 120;
+        sheet.fillRect({x - 2, 18, 64, 84}, rim);
+        sheet.fillRect({x, 20, 60, 80}, body);
+    }
+    const auto cells = gen::extractGrid(sheet, 2, 1);
+    REQUIRE(cells.size() == 2);
+    for (const auto& c : cells) {
+        CHECK(c.rect.w == 60);
+        CHECK(c.rect.h == 80);
+        CHECK(c.image.pixel(0, 0) == body);
+    }
+}

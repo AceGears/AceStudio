@@ -26,7 +26,7 @@ are not in this repository; the tests draw their own.
 | Would a narrower limit do? | No. Following openings of 3 px and wider would have removed 8,101 px inside the standing hero (2,789 px in the side view): the black lines between jacket panels and around the belt, which are 3 to 4 px wide. | The limit stays at 5 px. The price: a real gap under 5 px wide stays as a sliver of the background's colour. |
 | Can a gap be told from a drawn part of the same colour? | No. Patches of the background colour inside the figures (five and more a frame, looked at in four frames) differ from the background by 0.1 to 2.6 levels in mean, most by about 1, with a spread of 0.8 to 1.4 against the background's 0.7. The grey between fence rails (30,078 px) and under a well's roof (64,350 px) differs by 1.2 and 0.5. | They are left in and counted, and the result says so. `key` (the background is a colour the subject does not contain) cuts them out, 64 px and larger at 1024 px. With `key` the flood also follows hairline gaps. |
 | How large is a stray speck? | 142 pictures cut: the largest stray piece was 0.18% of the main piece. The smallest real detached part (petals around a creature) was 0.39%. | Pieces under 1/400 of the largest are dropped. |
-| Why a light rim after reduction? | Props on grey reduced four times showed a light line around them at the measured tolerance: the generator blends the edge into the background over a pixel or two. At tolerance 24 the rim was gone, but 24 eats outlines on black. | When a picture is reduced, up to 2 px at the cut-out's edge are removed where they are within 24 of the background colour. No more than 2 px of anything is lost. |
+| Why a pale rim? | Props on grey showed a pale line around them at the measured tolerance: the generator blends the edge into the background over a pixel or two. At tolerance 24 the rim was gone, but 24 eats outlines on black. On the 190 pictures, 62 to 99% of the subject's boundary is within 24 of the background colour (one scene 30%, one shop front 53%); on hard-edged art it is none. | Where 40% or more of the boundary is that close and the background is not dark, up to 2 px at the edge are removed where they are within 24 of the background colour. On a dark background the rim is dark, reads as outline, and is left. |
 | Does it match the hand-built sheet? | 64 frames (walk and run, four directions each) against the sheet the scripts made: silhouettes overlap 85 to 99%, positions differ by at most one pixel, the feet stand on the same row in every frame. | - |
 | Does the head check hold for redrawn frames? | No. `topRegionPresence` compares pixels exactly; redrawn frames never match, so it reported the head as lost in every strip. With a colour tolerance of 64 the heads in 80 frames were found to 72% and more; a head painted over in the trousers' colour to 12% and less. | Strips set `Clip::redrawn`; `checkClip` then uses tolerance 64 and reports a head as lost under 40% found. |
 
@@ -37,13 +37,23 @@ sheet), none crashed. Eight 1024 px pictures become a strip in 0.6 s on two core
 ## Sheets
 
 The sheet cut (`gen::extractGrid`: `slice --cells`, the generator's pose sheets) used a plain border
-flood with a tolerance of 8 to 28. On a real sheet of seven poses on black it removed the dark
-outline around every figure and ran into the belt. It now uses `cutBackground` (no speck removal,
-no edge trim, since a sheet may be hard-edged pixel art), and falls back to the old cut when the
-background is too noisy to count as flat. The same sheet cut by the build before and the build
-after: the seven figures keep 19,171 px more (5.1%), which is their outline and the waist that
-the old cut had opened. One sheet is not a study; white sheets, which the generator's own prompts ask for,
-were not available.
+flood with a tolerance of 8 to 28 measured from the sheet's border. On a real sheet of seven poses
+on black it removed the dark outline around every figure and ran into the belt.
+
+The first replacement (the cut above, with its tighter tolerance and no trim) fixed the black
+sheet and broke grey ones: five real grey sheets, cut by the build before and after, kept a pale
+rim around every subject. It was in three nightlies and on no PC.
+
+What it is now: the gap protection of the cut above, the tolerance the sheet's own border shows
+(as before), and the rim rule above. Eight real sheets cut by the old build and this one, the
+same number of subjects in each:
+
+| Sheets | Opaque pixels against the old cut | Looked at |
+|---|---|---|
+| 5 on grey | -0.9% to +0.3% | four subjects side by side: no rim, no visible difference |
+| 3 on black | +3.9% to +4.2% | outlines kept, no figure cut open |
+
+White sheets, which the generator's own prompts ask for, were not available.
 
 ## What the strip does
 
