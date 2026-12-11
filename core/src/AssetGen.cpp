@@ -1,6 +1,7 @@
 #include "acestudio/core/AssetGen.h"
 
 #include "acestudio/core/AnimationQA.h"
+#include "acestudio/core/FrameStrip.h"
 
 #include <algorithm>
 #include <cctype>
@@ -493,7 +494,17 @@ std::vector<GridCell> extractGrid(const Image& sheet, int cols, int rows, int mi
     bool transparent = false;
     for (const Rgba8& c : sheet.pixels())
         if (c.a < 255) { transparent = true; break; }
-    const Image clean = transparent ? sheet : removeBorderBackground(sheet, backgroundTolerance(sheet));
+    Image clean = sheet;
+    if (!transparent) {
+        // The cut that keeps outlines close to the background colour and does not run through
+        // hairline gaps (FrameStrip.h). Pieces are sorted out below, so none is dropped here. A
+        // background too noisy for it gets the plain border cut with a tolerance that follows it.
+        frames::CutOptions cut;
+        cut.speckShare = 0.0;
+        cut.edge = 0;   // a sheet may be hard-edged pixel art: nothing is trimmed
+        if (auto res = frames::cutBackground(sheet, cut); res) clean = std::move(res.value().image);
+        else clean = removeBorderBackground(sheet, backgroundTolerance(sheet));
+    }
     const int W = clean.width(), H = clean.height();
     std::vector<int> colInk(static_cast<std::size_t>(W), 0), rowInk(static_cast<std::size_t>(H), 0);
     for (int y = 0; y < H; ++y)

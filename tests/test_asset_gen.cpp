@@ -302,10 +302,10 @@ TEST_CASE("a noisy background is still removed", "[gen]") {
 }
 
 TEST_CASE("pieces of one cell that touch are one subject", "[gen]") {
-    // A belt the colour of the background cuts the figure in two; the halves
-    // are 2 px apart, so they are one subject. (Two creatures 15 px apart in
-    // one cell stay two: see the test above.)
-    Image sheet(200, 100, Rgba8{250, 250, 250, 255});
+    // A gap cuts the figure in two; the halves are 2 px apart, so they are
+    // one subject. (Two creatures 15 px apart in one cell stay two: see the
+    // test above.) The sheet is cut out already, so the gap is a gap.
+    Image sheet(200, 100);
     const Rgba8 body{40, 120, 60, 255};
     sheet.fillRect({20, 10, 60, 38}, body);
     sheet.fillRect({24, 50, 52, 40}, body);    // 2 px gap at rows 48 and 49
@@ -318,4 +318,53 @@ TEST_CASE("pieces of one cell that touch are one subject", "[gen]") {
     CHECK(cells[0].rect.h == 80);
     CHECK(cells[0].image.pixel(30, 39).a == 0);    // the gap stays empty
     CHECK(cells[0].image.pixel(30, 45) == body);
+}
+
+// Since the sheet cut stopped running through hairline gaps (2026-12), a
+// band of the background's colour narrower than 5 px that crosses a figure
+// is taken as drawn (a belt), not as a gap: the same pixels cannot be both,
+// and emptying a shirt is the worse mistake. Wider gaps are still cut.
+TEST_CASE("a narrow band of the background's colour across a figure stays; a wide one is a gap", "[gen]") {
+    const Rgba8 paper{250, 250, 250, 255}, body{40, 120, 60, 255};
+    Image sheet(200, 100, paper);
+    sheet.fillRect({20, 10, 60, 38}, body);
+    sheet.fillRect({24, 50, 52, 40}, body);    // a belt 2 px high at rows 48 and 49, open at both ends
+    sheet.fillRect({120, 10, 60, 80}, body);
+    sheet.fillRect({120, 40, 30, 8}, paper);   // a gap 8 px high, 30 px into the figure from its left edge
+    const auto cells = gen::extractGrid(sheet, 2, 1);
+    REQUIRE(cells.size() == 2);
+    CHECK(cells[0].rect.h == 80);
+    CHECK(cells[0].image.pixel(30, 39) == paper);  // the belt, as drawn
+    CHECK(cells[1].rect.h == 80);
+    CHECK(cells[1].image.pixel(10, 33).a == 0);    // the gap is cut
+    CHECK(cells[1].image.pixel(40, 33) == body);
+}
+
+// Seen on generated characters on black (docs/research/frames-to-strip-2026-12.md):
+// the sheet cut ran through a gap one pixel wide in the outline and emptied
+// the black shirt behind it.
+TEST_CASE("a part in the background's colour behind a hairline gap stays in its figure", "[gen]") {
+    Image sheet(240, 120, Rgba8{0, 0, 0, 255});
+    for (int y = 0; y < 120; ++y)
+        for (int x = (y * 7) % 5; x < 240; x += 5) sheet.setPixel(x, y, Rgba8{1, 0, 1, 255});   // faint noise
+    const Image black = sheet;
+    const Rgba8 outline{16, 14, 18, 255}, jacket{170, 30, 30, 255};
+    for (int c = 0; c < 2; ++c) {
+        const int x = 30 + c * 120;
+        sheet.fillRect({x, 10, 60, 94}, outline);
+        sheet.fillRect({x + 3, 13, 54, 88}, jacket);
+        for (int yy = 40; yy < 60; ++yy)                       // the shirt: the background's own black
+            for (int xx = x + 20; xx < x + 40; ++xx) sheet.setPixel(xx, yy, black.pixel(xx, yy));
+        for (int xx = x; xx < x + 20; ++xx) sheet.setPixel(xx, 50, black.pixel(xx, 50));   // a gap to it
+    }
+    const auto cells = gen::extractGrid(sheet, 2, 1);
+    REQUIRE(cells.size() == 2);
+    for (const auto& c : cells) {
+        CHECK(c.rect.w == 60);
+        CHECK(c.rect.h == 94);
+        int holes = 0;
+        for (const Rgba8& p : c.image.pixels()) holes += p.a == 0 ? 1 : 0;
+        CHECK(holes == 0);          // the shirt and the gap are part of the figure
+        CHECK(c.image.pixel(0, 0) == outline);
+    }
 }

@@ -31,6 +31,13 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
   - In the app: **Animation › Frames from Pictures…** (add the pictures, set the figure's height,
     watch the strip play, open it as a document or export it). The work runs off the UI thread.
     Compiled by CI and opened by its UI audit; not yet used by a person.
+- Sheets on a black background keep their outlines. Cutting a generated sheet into its subjects
+  (`slice --cells`, the generator's pose sheets) now uses the same cut as `frames`. On a real
+  seven-pose sheet on black, the old cut removed the dark outline all around each figure and ran
+  through hairline gaps into the belt; the new one keeps both (19,171 px more over the seven
+  figures, 5.1%; one sheet, cut by the build before and the build after). The AI animation dialog's "remove background" uses it too (CI-built, not run). One
+  consequence: a band of the background's colour narrower than 5 px that crosses a figure is now
+  taken as drawn and stays; before, it was cut as a gap.
 - Animation check: frames that are separate drawings (`Clip::redrawn`, set by `frames`) are no
   longer compared pixel for pixel by the head check, which reported the head as lost in every
   strip of generated frames. A close colour now counts there, and a head that really is missing

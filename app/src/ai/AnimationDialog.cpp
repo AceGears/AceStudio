@@ -8,6 +8,7 @@
 #include "PoseEditor.h"
 
 #include "acestudio/core/Editor.h"
+#include "acestudio/core/FrameStrip.h"
 #include "acestudio/core/FileUtil.h"
 #include "acestudio/core/Log.h"
 #include "acestudio/core/PngCodec.h"
@@ -461,7 +462,13 @@ void AnimationDialog::onJobFinished(const QString& qid) {
         auto img = o != j->outputs.end() ? readPng(o->second) : Result<Image>(Error{ErrorCode::NotFound, "no image"});
         if (img) {
             Image frame = std::move(img).value();
-            if (m_removeBg->isChecked()) frame = removeDetachedBelow(removeBorderBackground(frame));
+            if (m_removeBg->isChecked()) {
+                // The cut that keeps outlines close to the background colour and does not run
+                // through hairline gaps (FrameStrip.h); the plain border cut when the background
+                // is not flat enough for it.
+                auto cut = ::acestudio::frames::cutBackground(frame);
+                frame = removeDetachedBelow(cut ? cut.value().image : removeBorderBackground(frame));
+            }
             m_results[static_cast<std::size_t>(f)] = std::move(frame);
         } else {
             m_errors[static_cast<std::size_t>(f)] = qs(img.error().message);

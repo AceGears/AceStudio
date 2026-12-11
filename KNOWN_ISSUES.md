@@ -22,6 +22,11 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
 - A gap and a drawn part of the background's colour look the same. Patches of that colour inside
   the subject are left in and reported; `--key` cuts them out. On black, `--key` would also cut
   out a black shirt.
+- Narrow gaps stay. The background is followed only through openings wider than 4 px, so that a
+  hairline gap in an outline does not empty what lies behind it (on one real frame a narrower
+  limit would have emptied 8,101 px of drawn lines). A real gap under 5 px wide therefore stays
+  as a sliver of the background's colour, in `frames`, `cutout` and, since 2026-12-11, in sheets
+  cut with `slice --cells`. `--key` cuts them where the background is a key colour.
 - A drawn shadow stays unless `--tolerance` is raised (24 removed the two that were tried), and
   nothing says that a shadow is there.
 - A background with a gradient or a vignette is refused or cut badly: use `ai remove-bg`.

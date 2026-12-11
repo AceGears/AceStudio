@@ -23,6 +23,7 @@ are not in this repository; the tests draw their own.
 | How flat is a "flat" background? | On pictures with one, 99% of the border lies within 4 of the border's median colour (largest channel difference), all of it within 8. On textures and scenes 0 to 24% of the border lies within 8; on the flattest picture with a subject touching the border, 83%. | Background colour: the median of a 4 px border band. No flat background: less than half the border within 8 of it; refused. |
 | What tolerance? | A hero on black: the cut removes 80.4% of the picture at tolerance 3 and 82.0% at 24. The 1.6% between is the dark outline, 8% of the figure. This is finding 6 of the walk note. | Tolerance: the border's own noise (99th percentile) + 2, between 3 and 12. Came out as 3 to 7 on 188 pictures, 9 or 10 on two. A larger value is the caller's choice. |
 | Does a plain border flood hold? | No. On the hero it ran through gaps one pixel wide in the outline into the black shirt and belt: 10,301 px in one frame. | The background is followed only through openings wider than 4 px (every 5 x 5 block of background colour connected to the border). |
+| Would a narrower limit do? | No. Following openings of 3 px and wider would have removed 8,101 px inside the standing hero (2,789 px in the side view): the black lines between jacket panels and around the belt, which are 3 to 4 px wide. | The limit stays at 5 px. The price: a real gap under 5 px wide stays as a sliver of the background's colour. |
 | Can a gap be told from a drawn part of the same colour? | No. Patches of the background colour inside the figures (five and more a frame, looked at in four frames) differ from the background by 0.1 to 2.6 levels in mean, most by about 1, with a spread of 0.8 to 1.4 against the background's 0.7. The grey between fence rails (30,078 px) and under a well's roof (64,350 px) differs by 1.2 and 0.5. | They are left in and counted, and the result says so. `key` (the background is a colour the subject does not contain) cuts them out, 64 px and larger at 1024 px. With `key` the flood also follows hairline gaps. |
 | How large is a stray speck? | 142 pictures cut: the largest stray piece was 0.18% of the main piece. The smallest real detached part (petals around a creature) was 0.39%. | Pieces under 1/400 of the largest are dropped. |
 | Why a light rim after reduction? | Props on grey reduced four times showed a light line around them at the measured tolerance: the generator blends the edge into the background over a pixel or two. At tolerance 24 the rim was gone, but 24 eats outlines on black. | When a picture is reduced, up to 2 px at the cut-out's edge are removed where they are within 24 of the background colour. No more than 2 px of anything is lost. |
@@ -32,6 +33,17 @@ are not in this repository; the tests draw their own.
 All 198 pictures were then run through `acestudio-cli cutout`: 190 were cut, 8 refused for having
 no flat background (three textures, three ground pictures, a shop front and a crowded prop
 sheet), none crashed. Eight 1024 px pictures become a strip in 0.6 s on two cores.
+
+## Sheets
+
+The sheet cut (`gen::extractGrid`: `slice --cells`, the generator's pose sheets) used a plain border
+flood with a tolerance of 8 to 28. On a real sheet of seven poses on black it removed the dark
+outline around every figure and ran into the belt. It now uses `cutBackground` (no speck removal,
+no edge trim, since a sheet may be hard-edged pixel art), and falls back to the old cut when the
+background is too noisy to count as flat. The same sheet cut by the build before and the build
+after: the seven figures keep 19,171 px more (5.1%), which is their outline and the waist that
+the old cut had opened. One sheet is not a study; white sheets, which the generator's own prompts ask for,
+were not available.
 
 ## What the strip does
 
