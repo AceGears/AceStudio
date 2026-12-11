@@ -31,6 +31,16 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
   - In the app: **Animation › Frames from Pictures…** (add the pictures, set the figure's height,
     watch the strip play, open it as a document or export it). The work runs off the UI thread.
     Compiled by CI and opened by its UI audit; not yet used by a person.
+- `acestudio-cli frames --project <file.acestudio> [--tag NAME] [--append]` puts the strip into a
+  project as frames under a tag, so a character's strips (one per direction and motion, built with
+  one `--cell`) become one project that `export --format sheet --engines godot,unity` turns into a
+  sheet, a Godot SpriteFrames file and Unity animation files. An existing project is only touched
+  with `--append` (add) or `--force` (start again); a strip with another cell or a tag that is
+  taken is refused. With `--margin 0` the feet stand on the cell's bottom edge, which is the
+  bottom-centre pivot those exports write. Run on 64 real generated pictures (walk and run, four
+  directions): one project with eight tags, a 640 x 672 sheet, the feet on the same row in all 64
+  cells. The MCP tool `frames_to_strip` takes `project`, `tag` and `append` (compiled by CI, not
+  exercised). The dialog and Lua do not have this step yet.
 - Sheets on a black background keep their outlines. Cutting a generated sheet into its subjects
   (`slice --cells`, the generator's pose sheets) now uses the same cut as `frames`. On a real
   seven-pose sheet on black, the old cut removed the dark outline all around each figure and ran

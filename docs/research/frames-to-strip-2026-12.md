@@ -56,6 +56,15 @@ were not available.
   column; or the middle of the whole figure, for a run that leans. Because the anchor is always the
   middle column, strips of different widths share one pivot.
 
+## From strips to a game asset
+
+`frames --project` puts a strip into a project as frames under a tag; strips with one cell go
+into one project, and the existing sheet export writes the sheet and the engine files. Run on 64
+of the pictures (walk and run, four directions, eight pictures each): one project with eight
+tags, a sheet of 640 x 672 px, a Godot SpriteFrames file with eight animations and eight Unity
+animation files. The lowest opaque row is row 83 in all 64 cells. The files were not opened in
+Godot or Unity.
+
 ## What it does not do
 
 - **Black, grey and nothing else were measured.** No picture on white or on a key colour such as

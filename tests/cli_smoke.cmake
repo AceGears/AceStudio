@@ -735,7 +735,7 @@ endif()
 run(2 frames "${G}/f1.png" "${G}/f2.png" --out "${WORKDIR}/strip" --name hero_walk --height 48)   # refuses to overwrite
 run(0 frames "${G}/f1.png" "${G}/f2.png" --out "${WORKDIR}/strip" --name hero_walk --height 48 --cell 80x84 --margin 4 --anchor centre --mirror --force)
 run(1 frames --out "${WORKDIR}/strip2")                                                            # no pictures
-run(1 frames "${G}/f1.png" "${G}/f2.png")                                                          # no --out
+run(1 frames "${G}/f1.png" "${G}/f2.png")                                                          # neither --out nor --project
 run(1 frames "${G}/f1.png" "${G}/f2.png" --out "${WORKDIR}/strip2" --anchor nose)
 run(1 frames "${G}/f1.png" "${G}/f2.png" --out "${WORKDIR}/strip2" --height 48 --cell 20x50)       # the figure does not fit
 run(1 frames "${G}/f1.png" "${G}/f2.png" --out "${WORKDIR}/strip2" --height 48 --scale-from 3)     # no such frame
@@ -748,6 +748,50 @@ endif()
 run(2 frames "${G}/f1.png" "${G}/missing.png" --out "${WORKDIR}/strip2")
 if(EXISTS "${WORKDIR}/strip2/frames.png")
     message(FATAL_ERROR "a refused frames call wrote a strip")
+endif()
+# A character's strips, built with one cell, go into one project; the sheet export takes it from there.
+run(0 --json frames "${G}/f1.png" "${G}/f2.png" --project "${WORKDIR}/strips.acestudio" --name walk_s --height 48 --cell 80x84 --margin 0)
+string(JSON pr_tag GET "${LAST_OUT}" project tag)
+string(JSON pr_first GET "${LAST_OUT}" project firstFrame)
+string(JSON pr_frames GET "${LAST_OUT}" project frames)
+if(NOT pr_tag STREQUAL "walk_s" OR NOT pr_first EQUAL 0 OR NOT pr_frames EQUAL 2 OR NOT EXISTS "${WORKDIR}/strips.acestudio")
+    message(FATAL_ERROR "frames --project reported the wrong project: ${LAST_OUT}")
+endif()
+if(EXISTS "${WORKDIR}/walk_s.png")
+    message(FATAL_ERROR "frames --project without --out wrote strip files")
+endif()
+run(2 frames "${G}/f2.png" "${G}/f1.png" --project "${WORKDIR}/strips.acestudio" --name walk_e --height 48 --cell 80x84 --margin 0)   # exists: --append adds
+run(0 --json frames "${G}/f2.png" "${G}/f1.png" --project "${WORKDIR}/strips.acestudio" --tag walk_e --height 48 --cell 80x84 --margin 0 --append
+    --out "${WORKDIR}/strip4" --name hero_walk_e)
+string(JSON pr_tag GET "${LAST_OUT}" project tag)
+string(JSON pr_first GET "${LAST_OUT}" project firstFrame)
+string(JSON pr_frames GET "${LAST_OUT}" project frames)
+if(NOT pr_tag STREQUAL "walk_e" OR NOT pr_first EQUAL 2 OR NOT pr_frames EQUAL 4 OR NOT EXISTS "${WORKDIR}/strip4/hero_walk_e.png")
+    message(FATAL_ERROR "frames --project --append reported the wrong project: ${LAST_OUT}")
+endif()
+run(1 frames "${G}/f2.png" "${G}/f1.png" --project "${WORKDIR}/strips.acestudio" --name walk_e --height 48 --cell 80x84 --margin 0 --append)   # the tag is taken
+run(1 frames "${G}/f2.png" "${G}/f1.png" --project "${WORKDIR}/strips.acestudio" --name idle_s --height 48 --append)                          # another cell
+# --force without --append starts the project again with this strip alone.
+file(COPY_FILE "${WORKDIR}/strips.acestudio" "${WORKDIR}/strips_again.acestudio")
+run(0 --json frames "${G}/f1.png" --project "${WORKDIR}/strips_again.acestudio" --name idle_s --height 48 --force)
+string(JSON pr_frames GET "${LAST_OUT}" project frames)
+string(JSON pr_tag GET "${LAST_OUT}" project tag)
+if(NOT pr_frames EQUAL 1 OR NOT pr_tag STREQUAL "idle_s")
+    message(FATAL_ERROR "frames --project --force should replace the project: ${LAST_OUT}")
+endif()
+run(0 --json info "${WORKDIR}/strips.acestudio")
+string(JSON pr_info_frames GET "${LAST_OUT}" frames)
+string(JSON pr_info_w GET "${LAST_OUT}" width)
+if(NOT pr_info_frames EQUAL 4 OR NOT pr_info_w EQUAL 80)
+    message(FATAL_ERROR "the project made by frames --project is not 4 frames of 80 px: ${LAST_OUT}")
+endif()
+run(0 export "${WORKDIR}/strips.acestudio" --format sheet --out "${WORKDIR}/strips_sheet.png" --layout grid --columns 2 --engines godot,unity)
+if(NOT EXISTS "${WORKDIR}/strips_sheet.png" OR NOT EXISTS "${WORKDIR}/strips_sheet.tres")
+    message(FATAL_ERROR "the project made by frames --project did not export as a sheet with a Godot SpriteFrames file")
+endif()
+file(READ "${WORKDIR}/strips_sheet.tres" pr_tres)
+if(NOT pr_tres MATCHES "walk_s" OR NOT pr_tres MATCHES "walk_e")
+    message(FATAL_ERROR "the Godot SpriteFrames file does not name both strips: ${pr_tres}")
 endif()
 set(many "")
 foreach(i RANGE 1 205)

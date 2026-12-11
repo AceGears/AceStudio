@@ -570,6 +570,56 @@ Result<StripFiles> writeStrip(const StripResult& strip, const std::filesystem::p
     return out;
 }
 
+Result<Document> stripOnDocument(const StripResult& strip, const std::string& tag, const Document* onto) {
+    const motion::Clip& c = strip.clip;
+    if (c.frames.empty()) return Error{ErrorCode::InvalidArgument, "stripOnDocument: the strip has no frames"};
+    if (tag.empty()) return Error{ErrorCode::InvalidArgument, "stripOnDocument: the strip needs a tag name"};
+    const char* const kLayerName = "Frames";
+    LayerId layer = kNoLayer;
+    int first = 0;
+    auto made = onto ? Result<Document>(*onto) : Document::create(strip.cellWidth, strip.cellHeight);
+    if (!made) return made.error();
+    Document doc = std::move(made).value();
+    if (onto) {
+        if (doc.width() != strip.cellWidth || doc.height() != strip.cellHeight)
+            return Error{ErrorCode::InvalidArgument,
+                         "stripOnDocument: the document is " + std::to_string(doc.width()) + " x " + std::to_string(doc.height()) +
+                             " and the strip's cell is " + std::to_string(strip.cellWidth) + " x " + std::to_string(strip.cellHeight) +
+                             ": build the strip with the document's cell"};
+        for (const AnimationTag& t : doc.tags())
+            if (t.name == tag) return Error{ErrorCode::InvalidArgument, "stripOnDocument: the document already has a tag '" + tag + "'"};
+        if (doc.frameCount() + static_cast<int>(c.frames.size()) > Document::kMaxFrames)
+            return Error{ErrorCode::InvalidArgument, "stripOnDocument: the document would have more frames than it holds"};
+        first = doc.frameCount();
+        for (const Layer& l : doc.layers())
+            if (l.kind == LayerKind::Raster && l.name == kLayerName) layer = l.id;
+    }
+    if (layer == kNoLayer) {
+        auto added = doc.addLayer(kLayerName);
+        if (!added) return added.error();
+        layer = added.value();
+    }
+    for (std::size_t i = 0; i < c.frames.size(); ++i) {
+        const int frame = first + static_cast<int>(i);
+        const int ms = i < c.durations.size() ? c.durations[i] : 100;
+        if (frame == 0) {   // a new document has its first frame already
+            if (auto st = doc.setFrameDuration(0, ms); !st) return st.error();
+        } else if (auto f = doc.insertFrame(frame, ms); !f) {
+            return f.error();
+        }
+        const IntRect b = c.frames[i].opaqueBounds();
+        if (b.empty()) continue;
+        if (auto st = doc.setCel(layer, frame, Cel{c.frames[i].copy(b), b.x, b.y}); !st) return st.error();
+    }
+    AnimationTag t;
+    t.name = tag;
+    t.fromFrame = first;
+    t.toFrame = first + static_cast<int>(c.frames.size()) - 1;
+    t.repeat = c.loops ? 0 : 1;
+    if (auto st = doc.addTag(std::move(t)); !st) return st.error();
+    return doc;
+}
+
 Result<CutOut> cutOut(const Image& picture, const CutOptions& cut, int height) {
     if (height < 0) return Error{ErrorCode::InvalidArgument, "cutOut: the height cannot be negative"};
     CutOptions c = cut;

@@ -20,6 +20,7 @@
 // on black, props on grey) that were cut by hand-written scripts first; see
 // docs/research/frames-to-strip-2026-12.md.
 
+#include "acestudio/core/Document.h"
 #include "acestudio/core/Image.h"
 #include "acestudio/core/Result.h"
 #include "acestudio/core/SpriteMotion.h"
@@ -165,6 +166,15 @@ struct StripFiles {
 };
 Result<StripFiles> writeStrip(const StripResult& strip, const std::filesystem::path& folder, const std::string& name,
                               const std::vector<std::string>& sources = {}, bool overwrite = false);
+
+// A strip as frames of a document, under one tag. With no document it makes
+// one the size of the strip's cell; otherwise the frames are appended to a
+// copy of `onto`, whose canvas must be that cell. A character's strips (one
+// per direction and motion, built with one cell) so become one project,
+// which the sheet and engine exports take from there. With margin 0 the
+// feet stand on the cell's bottom edge: the bottom-centre pivot those
+// exports write.
+Result<Document> stripOnDocument(const StripResult& strip, const std::string& tag, const Document* onto = nullptr);
 
 // One picture: cut out, trimmed to its subject, and reduced to `height`
 // pixels when one is given (never enlarged; the soft edge is trimmed first,

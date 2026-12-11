@@ -4,9 +4,11 @@
 #include "CliCommon.h"
 
 #include "acestudio/core/FrameStrip.h"
+#include "acestudio/core/ProjectIO.h"
 #include "acestudio/core/PngCodec.h"
 
 #include <filesystem>
+#include <optional>
 
 namespace acestudio::cli {
 
@@ -38,10 +40,12 @@ json colourOrNull(Rgba8 c, bool none) { return none ? json(nullptr) : json(c.toH
 // frames <picture1.png> [<picture2.png> ...] --out <folder> [--name frames] [--action walk] [--height H]
 //        [--cell WxH] [--margin 1] [--anchor head|centre] [--scale-from N | --fit-each] [--ms 100] [--no-loop]
 //        [--mirror] [--colors N] [--tolerance N] [--key] [--edge N] [--largest]
+//        [--project <file.acestudio> [--tag NAME] [--append]]
 int cmdFrames(const Args& a, Output& out) {
     if (a.positional.size() < 2) return out.fail(kUsage, "frames: expected one or more pictures (one figure each, on a flat background)");
     const auto outDir = a.opt("out");
-    if (!outDir) return out.fail(kUsage, "frames: --out (a folder) is required");
+    const auto project = a.opt("project");
+    if (!outDir && !project) return out.fail(kUsage, "frames: --out (a folder for the strip) or --project (a project to put it in) is required");
     const std::string name = a.opt("name").value_or("frames");
     if (name.empty() || name.find_first_of("/\\:") != std::string::npos) return out.fail(kUsage, "frames: --name is a file name without a folder");
 
@@ -107,21 +111,53 @@ int cmdFrames(const Args& a, Output& out) {
     const frames::StripResult& r = res.value();
     const motion::Clip& c = r.clip;
 
-    // The motion is the clip's name; the files have their own.
-    auto files = frames::writeStrip(r, fs::path(*outDir), name, std::vector<std::string>(a.positional.begin() + 1, a.positional.end()), a.force);
-    if (!files) {
-        if (files.error().code == ErrorCode::IoError && files.error().message.find("already exists") != std::string::npos)
-            return out.fail(kIo, files.error().message + " (use --force)");
-        return out.fail(files.error());
+    // The project first: nothing is written when the strip does not fit it.
+    std::optional<Document> doc;
+    const std::string tag = a.opt("tag").value_or(name);
+    if (project) {
+        std::error_code ec;
+        const bool exists = fs::exists(*project, ec);
+        const bool append = a.flags.count("append") > 0;
+        if (exists && !append && !a.force)
+            return out.fail(kIo, *project + " already exists (use --append to add this strip to it, or --force to replace the project)");
+        std::optional<Document> onto;
+        if (exists && append) {
+            auto loaded = loadProject(*project);
+            if (!loaded) return out.fail(loaded.error());
+            onto = std::move(loaded).value();
+        }
+        auto made = frames::stripOnDocument(r, tag, onto ? &*onto : nullptr);
+        if (!made) return out.fail(made.error());
+        doc = std::move(made).value();
     }
-    const fs::path png = files.value().png, gif = files.value().gif;
-    json j = json::parse(files.value().jsonText);
-    j["files"] = {png.string(), gif.string(), files.value().json.string()};
+    json j;
+    std::string human;
+    if (outDir) {
+        // The motion is the clip's name; the files have their own.
+        auto files = frames::writeStrip(r, fs::path(*outDir), name, std::vector<std::string>(a.positional.begin() + 1, a.positional.end()), a.force);
+        if (!files) {
+            if (files.error().code == ErrorCode::IoError && files.error().message.find("already exists") != std::string::npos)
+                return out.fail(kIo, files.error().message + " (use --force)");
+            return out.fail(files.error());
+        }
+        j = json::parse(files.value().jsonText);
+        j["files"] = {files.value().png.string(), files.value().gif.string(), files.value().json.string()};
+        human = "Wrote " + files.value().png.string() + " and " + files.value().gif.string() + "\n";
+    } else {
+        j = {{"name", name}, {"frames", c.frames.size()}, {"frameWidth", r.cellWidth}, {"frameHeight", r.cellHeight},
+             {"groundRow", r.groundRow}, {"anchorColumn", r.anchorColumn}, {"notes", r.notes}};
+    }
+    if (doc) {
+        if (auto st = saveProject(*doc, *project); !st) return out.fail(st.error());
+        const AnimationTag& t = doc->tags().back();
+        j["project"] = {{"path", *project}, {"tag", t.name}, {"firstFrame", t.fromFrame}, {"frames", doc->frameCount()}};
+        human += "Wrote " + *project + " (tag " + t.name + ", frames " + std::to_string(t.fromFrame + 1) + " to " + std::to_string(t.toFrame + 1) +
+                 " of " + std::to_string(doc->frameCount()) + ")\n";
+    }
     const motion::ClipCheck chk = motion::checkClip(c);
-    std::string human = "Wrote " + png.string() + " and " + gif.string() + " (" + std::to_string(c.frames.size()) + " frames of " +
-                        std::to_string(r.cellWidth) + " x " + std::to_string(r.cellHeight) + "; the feet stand on row " +
-                        std::to_string(r.groundRow) + ", the " + (strip.anchor == frames::Anchor::Head ? "head" : "figure") +
-                        " is centred on column " + std::to_string(r.anchorColumn) + ")\n";
+    human += std::to_string(c.frames.size()) + " frames of " + std::to_string(r.cellWidth) + " x " + std::to_string(r.cellHeight) +
+             "; the feet stand on row " + std::to_string(r.groundRow) + ", the " + (strip.anchor == frames::Anchor::Head ? "head" : "figure") +
+             " is centred on column " + std::to_string(r.anchorColumn) + "\n";
     for (const auto& note : r.notes) human += "note: " + note + "\n";
     for (const auto& issue : chk.issues) human += "check: " + issue + "\n";
     return out.success(j, human);

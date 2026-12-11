@@ -751,12 +751,20 @@ std::vector<Tool> aceStudioTools(const ToolEnv& envIn) {
                       {"key", boolean("The background is a colour the figure does not contain: cut it out everywhere")},
                       {"edge", integer("Pixels of soft edge to trim (default: 2 when the frames are reduced)", 0, 16)},
                       {"largest", boolean("Keep only the largest piece of each picture")},
+                      {"project", str("A project (.acestudio) to put the strip in as frames under a tag, instead of or as well as `out`. "
+                                      "Strips built with one `cell` go into one project, which export_animation turns into a sheet "
+                                      "and engine files; with margin 0 the feet stand on the cell's bottom edge, the exports' pivot")},
+                      {"tag", str("The tag's name in the project (default: name)")},
+                      {"append", boolean("Add the strip to the project if it exists (default false: an existing project is not touched)")},
                       {"overwrite", kOverwrite}},
-                     {"images", "out"}),
+                     {"images"}),
                  writes(),
                  [envPtr](const json& a, const ToolCall& call) {
                      ArgBuilder b{*envPtr, a, {"frames"}, {}};
-                     if (!b.paths("images", nullptr, 0) || !b.path("out", "--out")) return badArgs(b.error);
+                     if (!a.contains("out") && !a.contains("project")) return badArgs("give out (a folder for the strip) or project (a project to put it in)");
+                     if (!b.paths("images", nullptr, 0) || !b.path("out", "--out") || !b.path("project", "--project")) return badArgs(b.error);
+                     b.opt("tag", "--tag");
+                     b.flag("append", "--append");
                      for (const auto& [k, f] : std::vector<std::pair<std::string, const char*>>{
                               {"name", "--name"}, {"action", "--action"}, {"height", "--height"}, {"cell", "--cell"},
                               {"margin", "--margin"}, {"anchor", "--anchor"}, {"scale_from", "--scale-from"}, {"frame_ms", "--ms"},

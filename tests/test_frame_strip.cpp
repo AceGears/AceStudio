@@ -974,3 +974,66 @@ TEST_CASE("A strip is written as a PNG, a GIF and JSON, and replaces nothing una
     CHECK(k["anchor"] == "centre");
     CHECK(k["sources"][0]["file"].is_null());
 }
+
+// A character has a strip per direction and motion. Cut with one cell, they
+// go onto one document, a tag each, which the existing export turns into a
+// sheet and engine files.
+TEST_CASE("Strips with one cell go onto one document, a tag each", "[framestrip][document]") {
+    StripOptions o;
+    o.height = 48;
+    o.cellWidth = 80;
+    o.cellHeight = 84;
+    o.margin = 0;
+    o.frameMs = 120;
+    auto south = buildStrip({figure(256, 256, 40, 30, 12), figure(256, 256, 40, 30, 12, 4)}, o);
+    o.frameMs = 90;
+    o.loops = false;
+    auto east = buildStrip({figure(256, 256, 40, 30, 12, 2), figure(256, 256, 40, 30, 12), figure(256, 256, 40, 30, 12, 3)}, o);
+    REQUIRE(south);
+    REQUIRE(east);
+
+    auto first = stripOnDocument(south.value(), "walk_s");
+    REQUIRE(first);
+    const Document& one = first.value();
+    CHECK(one.width() == 80);
+    CHECK(one.height() == 84);
+    CHECK(one.frameCount() == 2);
+    REQUIRE(one.tags().size() == 1);
+    CHECK(one.tags()[0].name == "walk_s");
+    CHECK(one.tags()[0].fromFrame == 0);
+    CHECK(one.tags()[0].toFrame == 1);
+    CHECK(one.tags()[0].repeat == 0);
+    CHECK(one.frames()[1].durationMs == 120);
+    CHECK(one.composite(1) == south.value().clip.frames[1]);
+
+    auto both = stripOnDocument(east.value(), "attack_e", &one);
+    REQUIRE(both);
+    const Document& two = both.value();
+    CHECK(two.frameCount() == 5);
+    REQUIRE(two.tags().size() == 2);
+    CHECK(two.tags()[1].name == "attack_e");
+    CHECK(two.tags()[1].fromFrame == 2);
+    CHECK(two.tags()[1].toFrame == 4);
+    CHECK(two.tags()[1].repeat == 1);                 // plays once
+    CHECK(two.frames()[4].durationMs == 90);
+    CHECK(two.composite(0) == south.value().clip.frames[0]);   // what was there is untouched
+    CHECK(two.composite(4) == east.value().clip.frames[2]);
+    CHECK(one.frameCount() == 2);                     // the document given is not changed
+
+    // What cannot go on is refused with the reason.
+    const auto refusal = [&](const StripResult& s, const std::string& tag, const Document* onto) {
+        auto res = stripOnDocument(s, tag, onto);
+        REQUIRE_FALSE(res);
+        CHECK(res.error().code == ErrorCode::InvalidArgument);
+        return res.error().message;
+    };
+    CHECK(refusal(east.value(), "walk_s", &one).find("already has a tag 'walk_s'") != std::string::npos);
+    CHECK(refusal(east.value(), "", nullptr).find("tag") != std::string::npos);
+    StripOptions other;
+    other.height = 48;
+    auto loose = buildStrip({figure(256, 256, 40, 30, 12)}, other);    // its own cell, 26 x 50
+    REQUIRE(loose);
+    const std::string m = refusal(loose.value(), "idle_s", &one);
+    CHECK(m.find("80 x 84") != std::string::npos);
+    CHECK(m.find("26 x 50") != std::string::npos);
+}

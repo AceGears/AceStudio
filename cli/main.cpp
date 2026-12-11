@@ -86,12 +86,16 @@ const char* kUsageText =
     "  frames <picture1.png> [<picture2.png> ...] --out <folder> [--name frames] [--action walk|run|idle|...]\n"
     "         [--height H] [--cell WxH] [--margin 1] [--anchor head|centre] [--scale-from N | --fit-each]\n"
     "         [--ms 100] [--no-loop] [--mirror] [--colors N] [--tolerance N] [--key] [--edge N] [--largest]\n"
+    "         [--project <file.acestudio> [--tag NAME] [--append]]\n"
     "                                  Generated pictures (one figure each, flat background) to a strip, without AI:\n"
     "                                  each is cut off its background, all are brought to one scale (the figure\n"
     "                                  --height px tall), the feet on one row and the head (or the figure's middle)\n"
     "                                  on the cell's middle column, so every strip of a character has one pivot.\n"
     "                                  Strip PNG + GIF + JSON. --action: check it as that motion. --key: the\n"
-    "                                  background is a colour the figure does not contain (cut it out everywhere)\n"
+    "                                  background is a colour the figure does not contain (cut it out everywhere).\n"
+    "                                  --project: the strip as frames of a project under a tag (--append adds it to\n"
+    "                                  an existing project with the same --cell), ready for export --engines;\n"
+    "                                  with --margin 0 the feet stand on the cell's bottom edge, the exports' pivot\n"
     "  cutout <picture.png> --out <png> [--tolerance N] [--key] [--edge N] [--largest] [--height H]\n"
     "                                  Cut a subject off a flat background without AI, trimmed to the subject.\n"
     "                                  Keeps outlines close to the background colour; says what it left inside\n"
@@ -213,7 +217,7 @@ std::optional<Args> parseArgs(int argc, char** argv, std::string& err) {
                  s == "--no-outline" || s == "--no-merge" || s == "--square" || s == "--keep-empty" || s == "--no-bob" ||
                  s == "--remove" || s == "--dry-run" || s == "--global" || s == "--lighting" || s == "--collision" || s == "--show-grid" ||
                  s == "--perspective" || s == "--travel" || s == "--no-loop" || s == "--bake" || s == "--absolute-arms" || s == "--no-mirror" || s == "--mirror" || s == "--outline" || s == "--reverse" || s == "--loop-back" || s == "--closed" ||
-                 s == "--smooth" || s == "--key" || s == "--largest" || s == "--fit-each")
+                 s == "--smooth" || s == "--key" || s == "--largest" || s == "--fit-each" || s == "--append")
             a.flags.insert(s.substr(2));
         else if (s == "-h" || s == "--help") { a.positional = {"help"}; return a; }
         else if (s.rfind("--", 0) == 0) {

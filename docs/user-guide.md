@@ -328,7 +328,16 @@ acestudio-cli frames walk0.png walk1.png walk2.png walk3.png --out strips --name
 acestudio-cli cutout prop.png --out prop_cut.png --key --tolerance 24
 ```
 
-With `--cell 80x84` every strip of a character has the same cell and the same pivot.
+With `--cell 80x84` every strip of a character has the same cell and the same pivot. Such strips
+go into one project, a tag each, and from there into a sheet with Godot and Unity files:
+
+```
+acestudio-cli frames s0.png s1.png s2.png s3.png --project hero.acestudio --name walk_south --action walk --height 64 --cell 80x84 --margin 0
+acestudio-cli frames e0.png e1.png e2.png e3.png --project hero.acestudio --name walk_east --action walk --height 64 --cell 80x84 --margin 0 --append
+acestudio-cli export hero.acestudio --format sheet --out hero.png --layout grid --columns 4 --engines godot,unity
+```
+
+`--margin 0` stands the feet on the cell's bottom edge, where the exported pivot is.
 
 ### Effect Generator (no AI)
 
