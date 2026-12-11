@@ -1,8 +1,13 @@
 #include "acestudio/core/FrameStrip.h"
 
+#include "acestudio/core/AnimCodec.h"
 #include "acestudio/core/AnimationQA.h"
+#include "acestudio/core/FileUtil.h"
 #include "acestudio/core/PaletteIO.h"
+#include "acestudio/core/PngCodec.h"
 #include "acestudio/core/Transform.h"
+
+#include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -428,6 +433,7 @@ Result<StripResult> buildStrip(const std::vector<Image>& figures, const StripOpt
     out.clip.body = subject.body;
     out.clip.frontView = subject.body == motion::Body::Biped && subject.frontView;
     out.clip.redrawn = true;   // every frame is a drawing of its own
+    out.anchor = opt.anchor;
     return out;
 }
 
@@ -484,6 +490,84 @@ Result<StripResult> framesToStrip(const std::vector<Image>& pictures, const CutO
         out.notes.push_back(std::string("In frame") + (atEdge.find(',') == std::string::npos ? " " : "s ") + atEdge +
                             " the figure touches the edge of its picture: it may be cut off there.");
     return built;
+}
+
+Result<StripFiles> writeStrip(const StripResult& strip, const std::filesystem::path& folder, const std::string& name,
+                              const std::vector<std::string>& sources, bool overwrite) {
+    namespace fs = std::filesystem;
+    using nlohmann::json;
+    const motion::Clip& c = strip.clip;
+    if (c.frames.empty()) return Error{ErrorCode::InvalidArgument, "writeStrip: the strip has no frames"};
+    if (name.empty() || name == "." || name == ".." || name.find_first_of("/\\:") != std::string::npos)
+        return Error{ErrorCode::InvalidArgument, "writeStrip: the name is a file name without a folder"};
+    const std::int64_t width = std::int64_t{strip.cellWidth} * static_cast<std::int64_t>(c.frames.size());
+    if (width > Image::kMaxDimension)
+        return Error{ErrorCode::InvalidArgument, "writeStrip: the strip would be " + std::to_string(width) + " px wide and an image holds " +
+                                                     std::to_string(Image::kMaxDimension) + ": use fewer frames, a smaller height or a narrower cell"};
+    std::error_code ec;
+    fs::create_directories(folder, ec);
+    StripFiles out{folder / (name + ".png"), folder / (name + ".gif"), folder / (name + ".json"), {}};
+    if (!overwrite)
+        for (const fs::path* p : {&out.png, &out.gif, &out.json})
+            if (fs::exists(*p, ec)) return Error{ErrorCode::IoError, p->string() + " already exists"};
+
+    Image sheet(static_cast<int>(width), strip.cellHeight);
+    std::vector<AnimFrame> anim;
+    for (std::size_t i = 0; i < c.frames.size(); ++i) {
+        sheet.blit(c.frames[i], static_cast<int>(i) * strip.cellWidth, 0);
+        anim.push_back({c.frames[i], c.durations[i]});
+    }
+    if (auto st = writePng(sheet, out.png); !st) return st.error();
+    // A GIF to watch: a strip shows that each frame is clean, only playback shows how it moves.
+    auto bytes = encodeGif(anim, c.loops ? 0 : 1);
+    if (!bytes) return bytes.error();
+    if (auto st = writeFileAtomic(out.gif, bytes.value()); !st) return st.error();
+
+    const motion::ClipCheck chk = motion::checkClip(c);
+    json list = json::array();
+    for (std::size_t i = 0; i < strip.frames.size(); ++i) {
+        const StripFrame& f = strip.frames[i];
+        list.push_back({{"file", i < sources.size() ? json(sources[i]) : json(nullptr)},
+                        {"bounds", {f.source.x, f.source.y, f.source.w, f.source.h}},
+                        {"scale", f.scale},
+                        {"width", f.width},
+                        {"height", f.height},
+                        {"x", f.x},
+                        {"y", f.y},
+                        {"background", f.alreadyTransparent ? json(nullptr) : json(f.background.toHex(false))},
+                        {"tolerance", f.tolerance},
+                        {"specksRemoved", f.specksRemoved},
+                        {"enclosedPatches", f.enclosedPatches},
+                        {"enclosedPixels", f.enclosedPixels},
+                        {"touchesEdge", f.touchesEdge}});
+    }
+    const json doc{{"name", name},
+                   {"action", motion::actionFromKey(c.name) ? json(c.name) : json(nullptr)},
+                   {"body", motion::toString(c.body)},
+                   {"frames", c.frames.size()},
+                   {"frameWidth", strip.cellWidth},
+                   {"frameHeight", strip.cellHeight},
+                   {"durations", c.durations},
+                   {"loop", c.loops},
+                   {"image", out.png.filename().string()},
+                   {"preview", out.gif.filename().string()},
+                   {"groundRow", strip.groundRow},
+                   {"anchorColumn", strip.anchorColumn},
+                   {"anchor", strip.anchor == Anchor::Head ? "head" : "centre"},
+                   {"sources", list},
+                   {"notes", strip.notes},
+                   {"check",
+                    {{"maxAreaChange", chk.maxAreaChange},
+                     {"minNeighbourIoU", chk.minNeighbourIoU},
+                     {"loopIoU", chk.loopIoU},
+                     {"flicker", chk.flicker},
+                     {"floatingFrames", chk.floatingFrames},
+                     {"legChange", chk.legChange},
+                     {"sameLegSteps", chk.sameLegSteps},
+                     {"issues", chk.issues}}}};
+    out.jsonText = doc.dump(2);
+    if (auto st = writeFileAtomic(out.json, std::vector<std::uint8_t>(out.jsonText.begin(), out.jsonText.end())); !st) return st.error();
+    return out;
 }
 
 Result<CutOut> cutOut(const Image& picture, const CutOptions& cut, int height) {

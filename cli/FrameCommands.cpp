@@ -3,13 +3,9 @@
 
 #include "CliCommon.h"
 
-#include "acestudio/core/AnimCodec.h"
-#include "acestudio/core/AssetFiles.h"
-#include "acestudio/core/FileUtil.h"
 #include "acestudio/core/FrameStrip.h"
 #include "acestudio/core/PngCodec.h"
 
-#include <cstdint>
 #include <filesystem>
 
 namespace acestudio::cli {
@@ -111,48 +107,17 @@ int cmdFrames(const Args& a, Output& out) {
     const frames::StripResult& r = res.value();
     const motion::Clip& c = r.clip;
 
-    const std::int64_t stripWidth = std::int64_t{r.cellWidth} * static_cast<std::int64_t>(c.frames.size());
-    if (stripWidth > Image::kMaxDimension)
-        return out.fail(kUsage, "frames: the strip would be " + std::to_string(stripWidth) + " px wide and an image holds " +
-                                    std::to_string(Image::kMaxDimension) + ": use fewer frames, a smaller --height or a narrower --cell");
-    const fs::path dir = *outDir;
-    std::error_code ec;
-    fs::create_directories(dir, ec);
-    const fs::path png = dir / (name + ".png"), gif = dir / (name + ".gif"), js = dir / (name + ".json");
-    if (!a.force && (fs::exists(png, ec) || fs::exists(gif, ec) || fs::exists(js, ec)))
-        return out.fail(kIo, png.string() + " already exists (use --force)");
-    Image sheet(r.cellWidth * static_cast<int>(c.frames.size()), r.cellHeight);
-    std::vector<AnimFrame> anim;
-    for (std::size_t i = 0; i < c.frames.size(); ++i) {
-        sheet.blit(c.frames[i], static_cast<int>(i) * r.cellWidth, 0);
-        anim.push_back({c.frames[i], c.durations[i]});
+    // The motion is the clip's name; the files have their own.
+    auto files = frames::writeStrip(r, fs::path(*outDir), name, std::vector<std::string>(a.positional.begin() + 1, a.positional.end()), a.force);
+    if (!files) {
+        if (files.error().code == ErrorCode::IoError && files.error().message.find("already exists") != std::string::npos)
+            return out.fail(kIo, files.error().message + " (use --force)");
+        return out.fail(files.error());
     }
-    if (auto st = writePng(sheet, png); !st) return out.fail(st.error());
-    // A GIF to watch: a strip shows that each frame is clean, only playback shows how it moves.
-    auto bytes = encodeGif(anim, c.loops ? 0 : 1);
-    if (!bytes) return out.fail(bytes.error());
-    if (auto st = writeFileAtomic(gif, bytes.value()); !st) return out.fail(st.error());
-
+    const fs::path png = files.value().png, gif = files.value().gif;
+    json j = json::parse(files.value().jsonText);
+    j["files"] = {png.string(), gif.string(), files.value().json.string()};
     const motion::ClipCheck chk = motion::checkClip(c);
-    json sources = json::array();
-    for (std::size_t i = 0; i < r.frames.size(); ++i) {
-        const frames::StripFrame& f = r.frames[i];
-        sources.push_back({{"file", a.positional[i + 1]}, {"bounds", {f.source.x, f.source.y, f.source.w, f.source.h}}, {"scale", f.scale},
-                           {"width", f.width}, {"height", f.height}, {"x", f.x}, {"y", f.y},
-                           {"background", colourOrNull(f.background, f.alreadyTransparent)}, {"tolerance", f.tolerance},
-                           {"specksRemoved", f.specksRemoved}, {"enclosedPatches", f.enclosedPatches}, {"enclosedPixels", f.enclosedPixels},
-                           {"touchesEdge", f.touchesEdge}});
-    }
-    json j{{"name", name}, {"action", a.opt("action") ? json(*a.opt("action")) : json(nullptr)}, {"body", motion::toString(c.body)},
-           {"frames", c.frames.size()}, {"frameWidth", r.cellWidth}, {"frameHeight", r.cellHeight}, {"durations", c.durations},
-           {"loop", c.loops}, {"image", png.filename().string()}, {"preview", gif.filename().string()},
-           {"groundRow", r.groundRow}, {"anchorColumn", r.anchorColumn}, {"anchor", strip.anchor == frames::Anchor::Head ? "head" : "centre"},
-           {"sources", sources}, {"notes", r.notes},
-           {"check", {{"maxAreaChange", chk.maxAreaChange}, {"minNeighbourIoU", chk.minNeighbourIoU}, {"loopIoU", chk.loopIoU},
-                      {"flicker", chk.flicker}, {"floatingFrames", chk.floatingFrames}, {"legChange", chk.legChange},
-                      {"sameLegSteps", chk.sameLegSteps}, {"issues", chk.issues}}}};
-    if (auto st = writeTextFile(js, j.dump(2)); !st) return out.fail(st.error());
-    j["files"] = {png.string(), gif.string(), js.string()};
     std::string human = "Wrote " + png.string() + " and " + gif.string() + " (" + std::to_string(c.frames.size()) + " frames of " +
                         std::to_string(r.cellWidth) + " x " + std::to_string(r.cellHeight) + "; the feet stand on row " +
                         std::to_string(r.groundRow) + ", the " + (strip.anchor == frames::Anchor::Head ? "head" : "figure") +

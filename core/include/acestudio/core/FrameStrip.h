@@ -24,6 +24,7 @@
 #include "acestudio/core/Result.h"
 #include "acestudio/core/SpriteMotion.h"
 
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -138,6 +139,7 @@ struct StripResult {
     int cellWidth = 0, cellHeight = 0;
     int groundRow = 0;                 // the row the feet stand on
     int anchorColumn = 0;              // the column the head (or the middle) sits on
+    Anchor anchor = Anchor::Head;      // which of the two
     std::vector<StripFrame> frames;
     std::vector<std::string> notes;
 };
@@ -151,6 +153,18 @@ Result<StripResult> buildStrip(const std::vector<Image>& figures, const StripOpt
 // is cut, then buildStrip. Notes say what the cut left inside the figures.
 Result<StripResult> framesToStrip(const std::vector<Image>& pictures, const CutOptions& cut = {},
                                   const StripOptions& strip = {});
+
+// The files a strip is saved as: <name>.png (the frames side by side),
+// <name>.gif (to watch) and <name>.json (cell, ground row, anchor, what the
+// cut found per picture, and the animation checks). `sources` names the
+// pictures, in order. Existing files are replaced only when `overwrite` is
+// set; `name` is a file name, not a path.
+struct StripFiles {
+    std::filesystem::path png, gif, json;
+    std::string jsonText;
+};
+Result<StripFiles> writeStrip(const StripResult& strip, const std::filesystem::path& folder, const std::string& name,
+                              const std::vector<std::string>& sources = {}, bool overwrite = false);
 
 // One picture: cut out, trimmed to its subject, and reduced to `height`
 // pixels when one is given (never enlarged; the soft edge is trimmed first,

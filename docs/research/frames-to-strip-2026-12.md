@@ -57,6 +57,7 @@ sheet), none crashed. Eight 1024 px pictures become a strip in 0.6 s on two core
 - **A jump loses its height:** every frame stands on the ground row.
 - **A scene with a dark or plain border** can pass as a picture with a flat background and come
   out barely cut. The result says when the subject touches the picture's edge.
-- **No dialog in the app.** Core, command line, Lua and MCP only.
+- **The dialog has not been used by anyone.** Animation › Frames from Pictures is compiled by CI
+  and opened by the UI audit; the core, the command line and Lua are what was run.
 - Not run on the test PC, and not yet on pictures made by `ai generate --reference` in one go:
   the 198 pictures were generated earlier by the same model through a script.

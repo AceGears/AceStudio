@@ -27,7 +27,10 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
     crashed); the strips match the sheet that hand-written scripts made from the same pictures to
     within a pixel. Numbers and limits: `docs/research/frames-to-strip-2026-12.md`. Run on this
     machine's build of the core and the CLI; the Lua functions are tested; the MCP tools are
-    compiled by CI and not exercised; there is no dialog in the app; not run on the test PC.
+    compiled by CI and not exercised; not run on the test PC.
+  - In the app: **Animation › Frames from Pictures…** (add the pictures, set the figure's height,
+    watch the strip play, open it as a document or export it). The work runs off the UI thread.
+    Compiled by CI and opened by its UI audit; not yet used by a person.
 - Animation check: frames that are separate drawings (`Clip::redrawn`, set by `frames`) are no
   longer compared pixel for pixel by the head check, which reported the head as lost in every
   strip of generated frames. A close colour now counts there, and a head that really is missing

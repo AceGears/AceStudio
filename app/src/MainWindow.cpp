@@ -9,6 +9,7 @@
 #include "pages/GeneratorPage.h"
 #include "pages/HomePage.h"
 #include "scripting/ScriptDialog.h"
+#include "FramesDialog.h"
 #include "InbetweenDialog.h"
 
 #include "AppContext.h"
@@ -696,6 +697,14 @@ void MainWindow::buildMenus() {
                           this);
         dlg.exec();
     }))->setObjectName(QStringLiteral("anim.effectGenerator"));
+    (anim->addAction(tr("Frames from &Pictures…"), this, [this] {
+        FramesDialog dlg([this](const std::vector<Image>& frames, const std::vector<int>& durations, const std::vector<AnimationTag>& tags,
+                                const QString& n) {
+                             if (openAnimationAsDocument(frames, durations, n, tags)) showWorkspace(Workspace::Animation);
+                         },
+                         this);
+        dlg.exec();
+    }))->setObjectName(QStringLiteral("anim.frames"));
     (anim->addAction(tr("&Motion Studio (3D Motion)…"), this, [this] {
         if (!motionStudioTakeSprite()) return;
         // The first time it opens as a window of its own, sized for its two

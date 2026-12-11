@@ -297,29 +297,38 @@ Frames use only the sprite's own colours (the hurt flash is the exception). Ever
 checked for parts that vanish, jumps between frames and a loop that does not close. For
 **Wing flap**, set the **Wing line** just below the wings' root: everything above it folds.
 
-### Pictures from the AI model, joined into a strip (command line, no AI)
+### Frames from pictures (no AI)
 
 One drawing moved by a rig cannot take a step that reads on every character. Frames that the AI
-model redraws can, but it returns one picture per frame, the figure wherever it drew it. The
-command line turns those pictures into a strip that plays:
+model redraws can, but it returns one picture per frame, with the figure wherever it drew it.
+**Animation › Frames from Pictures…** turns those pictures into a strip that plays:
+
+1. **Add Pictures…** and choose the PNG files, in the order they play. **Move Up** and
+   **Move Down** change the order.
+2. Set the **Figure height** in pixels. Every picture is cut off its plain background, all are
+   brought to that size, the feet stand on one line and the head stays in one place. For a run,
+   which leans, set **Keep in place** to the middle of the figure.
+3. Watch it play. A strip shows that each frame is clean; only playback shows how it moves. Choose
+   **Motion: Walk** or **Run** to have it checked for legs that do not step.
+4. **Open as Document** to keep working on it, or **Export Strip…** for a PNG, a GIF and a JSON
+   file.
+
+The dialog tells you when the background's colour was left inside the figures, such as the gap
+between an arm and the body. If your figure does not use that colour, tick **The background is a
+colour the figure does not use**. On a black background leave it off: a black shirt is the same
+colour as a gap. A **Tolerance** of 24 also removes a shadow drawn under the figure.
+
+Pictures need a plain background of one colour. Others are refused and named: use **Remove
+background** (the AI model) for those.
+
+The same from the command line, for one strip and for one picture such as a prop:
 
 ```
 acestudio-cli frames walk0.png walk1.png walk2.png walk3.png --out strips --name hero_walk_south --action walk --height 64
+acestudio-cli cutout prop.png --out prop_cut.png --key --tolerance 24
 ```
 
-- Each picture is cut off its flat background, all are brought to one size, the feet stand on one
-  row and the head stays on one column. `--anchor centre` centres the whole figure instead, for a
-  run that leans. With `--cell 80x84` every strip of a character has the same cell and pivot.
-- It writes the strip, a GIF and a JSON file. **Watch the GIF**: a strip shows that each frame is
-  clean, only playback shows how it moves.
-- It tells you when the background's colour was left inside the figures, such as the gap between
-  an arm and the body. If your figure does not use that colour, add `--key` to cut it out.
-  On a black background leave `--key` off: a black shirt is the same colour as a gap.
-- For one picture, such as a prop, use `acestudio-cli cutout prop.png --out prop_cut.png`.
-  `--tolerance 24` also removes a shadow drawn under it.
-
-Pictures need a plain background of one colour. Others are refused: use **Remove background**
-(the AI model) for those. There is no window for this yet.
+With `--cell 80x84` every strip of a character has the same cell and the same pivot.
 
 ### Effect Generator (no AI)
 

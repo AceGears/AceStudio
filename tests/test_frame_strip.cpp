@@ -5,7 +5,13 @@
 
 #include "acestudio/core/FrameStrip.h"
 
+#include "TestSupport.h"
+#include "acestudio/core/AnimCodec.h"
+#include "acestudio/core/FileUtil.h"
+#include "acestudio/core/PngCodec.h"
+
 #include <catch2/catch_test_macros.hpp>
+#include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <set>
@@ -892,4 +898,79 @@ TEST_CASE("A cut-out trimmed to its subject passes through, whatever lies on its
     CHECK(again.value().image == trimmed);
     CHECK(again.value().pieces == 1);
     CHECK(again.value().bounds == IntRect{0, 0, 64, 40});
+}
+
+TEST_CASE("A strip is written as a PNG, a GIF and JSON, and replaces nothing unasked", "[framestrip][files]") {
+    TempDir dir;
+    StripOptions o;
+    o.height = 48;
+    o.name = "walk";
+    o.frameMs = 120;
+    auto built = framesToStrip({pictureOf(figure(256, 256, 40, 30, 12)), pictureOf(figure(256, 256, 90, 50, 12, 4))}, {}, o);
+    REQUIRE(built);
+    const StripResult& strip = built.value();
+    auto res = writeStrip(strip, dir.path(), "hero_walk", {"a.png", "b.png"});
+    REQUIRE(res);
+    const StripFiles& files = res.value();
+    CHECK(files.png == dir / "hero_walk.png");
+    CHECK(files.gif == dir / "hero_walk.gif");
+    CHECK(files.json == dir / "hero_walk.json");
+
+    auto sheet = readPng(files.png);
+    REQUIRE(sheet);
+    CHECK(sheet.value().width() == 100);      // two cells of 50
+    CHECK(sheet.value().height() == 50);
+    CHECK(sheet.value().copy({50, 0, 50, 50}) == strip.clip.frames[1]);
+
+    auto gifBytes = readFileBytes(files.gif);
+    REQUIRE(gifBytes);
+    auto gif = decodeGif(gifBytes.value());
+    REQUIRE(gif);
+    REQUIRE(gif.value().frames.size() == 2);
+    CHECK(gif.value().frames[1].durationMs == 120);
+
+    auto jsonBytes = readFileBytes(files.json);
+    REQUIRE(jsonBytes);
+    const auto j = nlohmann::json::parse(jsonBytes.value().begin(), jsonBytes.value().end());
+    CHECK(j == nlohmann::json::parse(files.jsonText));
+    CHECK(j["name"] == "hero_walk");
+    CHECK(j["action"] == "walk");
+    CHECK(j["body"] == "biped");
+    CHECK(j["frames"] == 2);
+    CHECK(j["frameWidth"] == 50);
+    CHECK(j["frameHeight"] == 50);
+    CHECK(j["durations"] == nlohmann::json::array({120, 120}));
+    CHECK(j["loop"] == true);
+    CHECK(j["image"] == "hero_walk.png");
+    CHECK(j["preview"] == "hero_walk.gif");
+    CHECK(j["groundRow"] == 48);
+    CHECK(j["anchorColumn"] == 25);
+    CHECK(j["anchor"] == "head");
+    CHECK(j["sources"][1]["file"] == "b.png");
+    CHECK(j["sources"][1]["bounds"] == nlohmann::json::array({90, 50, 144, 192}));
+    CHECK(j["sources"][0]["background"] == "#AFB0B3");
+    CHECK(j["notes"].is_array());
+    CHECK(j["check"]["issues"].is_array());
+    CHECK(j["check"].contains("legChange"));
+
+    // Nothing is replaced unasked, and a name is not a path.
+    auto again = writeStrip(strip, dir.path(), "hero_walk");
+    REQUIRE_FALSE(again);
+    CHECK(again.error().code == ErrorCode::IoError);
+    CHECK(again.error().message.find("already exists") != std::string::npos);
+    CHECK(writeStrip(strip, dir.path(), "hero_walk", {}, true));
+    CHECK_FALSE(writeStrip(strip, dir.path(), "../outside"));
+    CHECK_FALSE(std::filesystem::exists(dir.path().parent_path() / "outside.png"));
+
+    // A strip that is not named after a motion has no action, and says how it was anchored.
+    o.name = "banner";
+    o.anchor = Anchor::Centre;
+    auto other = framesToStrip({pictureOf(figure(256, 256, 40, 30, 12))}, {}, o);
+    REQUIRE(other);
+    auto otherFiles = writeStrip(other.value(), dir.path(), "banner");
+    REQUIRE(otherFiles);
+    const auto k = nlohmann::json::parse(otherFiles.value().jsonText);
+    CHECK(k["action"].is_null());
+    CHECK(k["anchor"] == "centre");
+    CHECK(k["sources"][0]["file"].is_null());
 }

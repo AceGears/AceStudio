@@ -28,8 +28,9 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
 - Every frame stands on the ground row, so a jump loses its height.
 - The head is taken as the top 42% of the figure, which suits a chibi hero; a tall figure with
   raised arms would be anchored on its arms (`--anchor centre` avoids that).
-- No dialog in the app. The MCP tools are compiled by CI and not exercised. Not run on the test
-  PC, and not yet fed by `ai generate --reference` in one go.
+- The dialog (**Animation › Frames from Pictures…**) is compiled by CI and opened by the UI audit
+  there; nobody has used it. The MCP tools are compiled by CI and not exercised. Nothing of this
+  has run on the test PC, and it has not yet been fed by `ai generate --reference` in one go.
 
 ## Effect Generator on the test PC (29 November 2026)
 
