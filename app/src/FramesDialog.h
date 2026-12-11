@@ -3,7 +3,8 @@
 // Animation > Frames from Pictures: pictures as an image model draws them
 // (one figure each, on a flat background) become an aligned strip
 // (core/FrameStrip.h). Add the pictures in play order, watch the strip play,
-// and open it as an animation document or export it.
+// and open it as an animation document, add it to the open one, or export
+// it.
 
 #include "acestudio/core/Document.h"
 #include "acestudio/core/FrameStrip.h"
@@ -32,8 +33,17 @@ namespace acestudio::ui {
 class FramesDialog : public QDialog {
     Q_OBJECT
 public:
-    using OpenFn = std::function<void(const std::vector<Image>&, const std::vector<int>&, const std::vector<AnimationTag>&, const QString&)>;
-    explicit FramesDialog(OpenFn open, QWidget* parent = nullptr);
+    // The open document that a strip can be added to; width 0 = none is open.
+    struct Target {
+        QString name;
+        int width = 0, height = 0;
+    };
+    // Opens a document made of the strip under the given name.
+    using OpenFn = std::function<void(Document, const QString&)>;
+    // Adds the strip to the open document under the given tag, in one undo
+    // step; returns why it could not, or nothing.
+    using AddFn = std::function<QString(const ::acestudio::frames::StripResult&, const QString&)>;
+    FramesDialog(OpenFn open, AddFn addTo, Target target, QWidget* parent = nullptr);
     ~FramesDialog() override;
 
 private:
@@ -50,11 +60,15 @@ private:
     void nextFrame();
     void setPlaying(bool on);
     void openDocument();
+    void addToDocument();
+    void updateAddTo();     // whether the strip can go into the open document, and why not
     void exportStrip();
     QString stripName() const;
     std::vector<std::string> sourceNames() const;
 
     OpenFn m_open;
+    AddFn m_addTo;
+    Target m_target;
     ::acestudio::frames::StripResult m_strip;
     std::vector<std::string> m_stripSources;   // the pictures m_strip was made from
     std::shared_ptr<Cache> m_cache;
@@ -79,6 +93,9 @@ private:
     QComboBox* m_backdrop = nullptr;
     QLabel* m_info = nullptr;
     QSpinBox* m_height = nullptr;
+    QComboBox* m_cell = nullptr;
+    QSpinBox* m_cellWidth = nullptr;
+    QSpinBox* m_cellHeight = nullptr;
     QComboBox* m_anchor = nullptr;
     QComboBox* m_motion = nullptr;
     QSpinBox* m_ms = nullptr;
@@ -89,6 +106,7 @@ private:
     QCheckBox* m_mirror = nullptr;
     QLineEdit* m_name = nullptr;
     QPushButton* m_openButton = nullptr;
+    QPushButton* m_addToButton = nullptr;
     QPushButton* m_exportButton = nullptr;
     QTimer* m_timer = nullptr;
     QTimer* m_debounce = nullptr;

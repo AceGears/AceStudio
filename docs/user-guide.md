@@ -313,6 +313,16 @@ model redraws can, but it returns one picture per frame, with the figure whereve
 4. **Open as Document** to keep working on it, or **Export Strip…** for a PNG, a GIF and a JSON
    file.
 
+A character's walk, run and idle belong in one document, a tag each, so that one sheet and one
+set of engine files come out of it. All of them then need one **Cell**, the size of one frame:
+
+- For the first strip, choose **Cell: Set here** and give a size that also holds the widest
+  motion (a run leans further than a walk). Then **Open as Document**.
+- For each further strip, open the dialog again with that document in front, choose
+  **Cell: As “name”**, give the strip its **Name** (it becomes the tag), and press
+  **Add to “name”**. The frames go after the document's last frame; Undo takes them out again in
+  one step. A figure that does not fit the cell is refused and the frame is named.
+
 The dialog tells you when the background's colour was left inside the figures, such as the gap
 between an arm and the body. If your figure does not use that colour, tick **The background is a
 colour the figure does not use**. On a black background leave it off: a black shirt is the same

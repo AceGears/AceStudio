@@ -698,11 +698,29 @@ void MainWindow::buildMenus() {
         dlg.exec();
     }))->setObjectName(QStringLiteral("anim.effectGenerator"));
     (anim->addAction(tr("Frames from &Pictures…"), this, [this] {
-        FramesDialog dlg([this](const std::vector<Image>& frames, const std::vector<int>& durations, const std::vector<AnimationTag>& tags,
-                                const QString& n) {
-                             if (openAnimationAsDocument(frames, durations, n, tags)) showWorkspace(Workspace::Animation);
-                         },
-                         this);
+        // A strip can also go into the document that is open (a character's
+        // walk, run and idle in one project).
+        const QPointer<DocumentView> onto(currentView());
+        FramesDialog::Target target;
+        if (onto) target = {onto->displayName(), onto->document().width(), onto->document().height()};
+        FramesDialog dlg(
+            [this](Document doc, const QString& n) {
+                auto* view = new DocumentView(std::move(doc), QString(), ProjectInfo{}, m_tools, m_tabs);
+                view->setSuggestedName(n);
+                addView(view);
+                view->markNeverSaved();
+                showWorkspace(Workspace::Animation);
+            },
+            [this, onto](const ::acestudio::frames::StripResult& strip, const QString& tag) -> QString {
+                if (!onto) return tr("the document is no longer open");
+                auto doc = ::acestudio::frames::stripOnDocument(strip, tag.toStdString(), &onto->document());
+                if (!doc) return QString::fromStdString(doc.error().message);
+                if (auto st = onto->editor().replaceDocument(std::move(doc).value(), tr("Frames from Pictures").toStdString()); !st)
+                    return QString::fromStdString(st.error().message);
+                showWorkspace(Workspace::Animation);
+                return {};
+            },
+            target, this);
         dlg.exec();
     }))->setObjectName(QStringLiteral("anim.frames"));
     (anim->addAction(tr("&Motion Studio (3D Motion)…"), this, [this] {

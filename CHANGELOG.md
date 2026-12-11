@@ -32,6 +32,11 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
   - In the app: **Animation › Frames from Pictures…** (add the pictures, set the figure's height,
     watch the strip play, open it as a document or export it). The work runs off the UI thread.
     Compiled by CI and opened by its UI audit; not yet used by a person.
+  - The dialog can add a strip to the open document (**Add to “name”**, one undo step, the
+    strip's name as the tag), and has a **Cell** choice for it: the smallest that fits, the open
+    document's, or one set by hand. **Open as Document** now makes the document the command line
+    makes (`frames --project`), so strips from either go together. Compiled by CI and opened by
+    its UI audit; not used by a person.
 - `acestudio-cli frames --project <file.acestudio> [--tag NAME] [--append]` puts the strip into a
   project as frames under a tag, so a character's strips (one per direction and motion, built with
   one `--cell`) become one project that `export --format sheet --engines godot,unity` turns into a

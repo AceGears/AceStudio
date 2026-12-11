@@ -50,7 +50,21 @@ struct FramesDialog::Outcome {
     std::vector<std::string> sources;
 };
 
-FramesDialog::FramesDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_open(std::move(open)), m_cache(std::make_shared<Cache>()) {
+namespace {
+
+// A document's name as it fits on a button.
+QString shortName(const QString& name) {
+    if (name.size() <= 28) return name;
+    return name.left(27) + QStringLiteral("…");
+}
+
+// The Cell box's choices.
+constexpr int kCellSmallest = 0, kCellAsDocument = 1, kCellSet = 2;
+
+} // namespace
+
+FramesDialog::FramesDialog(OpenFn open, AddFn addTo, Target target, QWidget* parent)
+    : QDialog(parent), m_open(std::move(open)), m_addTo(std::move(addTo)), m_target(std::move(target)), m_cache(std::make_shared<Cache>()) {
     setWindowTitle(tr("Frames from Pictures"));
     resize(980, 720);
     auto* root = new QVBoxLayout(this);
@@ -132,6 +146,35 @@ FramesDialog::FramesDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_op
     m_height->setAccessibleName(tr("Figure height"));
     m_height->setToolTip(tr("How tall the figure is in the strip. Pictures are only reduced, never enlarged."));
     form->addRow(tr("Figure &height:"), m_height);
+    m_cell = new QComboBox(this);
+    m_cell->setAccessibleName(tr("Cell size"));
+    m_cell->addItem(tr("The smallest that holds every frame"), kCellSmallest);
+    if (m_target.width > 0)
+        m_cell->addItem(tr("As “%1” (%2 × %3 px)").arg(shortName(m_target.name), QString::number(m_target.width), QString::number(m_target.height)),
+                        kCellAsDocument);
+    m_cell->addItem(tr("Set here"), kCellSet);
+    m_cell->setToolTip(tr("The size of one frame. Strips that go into one document need one cell: set one that holds the widest "
+                          "motion for the first strip, and choose the open document's for the next."));
+    m_cellWidth = new QSpinBox(this);
+    m_cellWidth->setRange(1, 2048);
+    m_cellWidth->setValue(64);
+    m_cellWidth->setSuffix(tr(" px"));
+    m_cellWidth->setAccessibleName(tr("Cell width"));
+    m_cellHeight = new QSpinBox(this);
+    m_cellHeight->setRange(1, 2048);
+    m_cellHeight->setValue(64);
+    m_cellHeight->setSuffix(tr(" px"));
+    m_cellHeight->setAccessibleName(tr("Cell height"));
+    m_cellWidth->setEnabled(false);
+    m_cellHeight->setEnabled(false);
+    auto* cellRow = new QHBoxLayout;
+    cellRow->addWidget(m_cell, 1);
+    cellRow->addWidget(m_cellWidth);
+    cellRow->addWidget(new QLabel(QStringLiteral("×"), this));
+    cellRow->addWidget(m_cellHeight);
+    auto* cellLabel = new QLabel(tr("C&ell:"), this);
+    cellLabel->setBuddy(m_cell);
+    form->addRow(cellLabel, cellRow);
     m_anchor = new QComboBox(this);
     m_anchor->setAccessibleName(tr("What stays in place"));
     m_anchor->addItem(tr("The head (a walk, an idle)"), 0);
@@ -182,6 +225,9 @@ FramesDialog::FramesDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_op
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
     m_openButton = buttons->addButton(tr("Open as Document"), QDialogButtonBox::AcceptRole);
+    m_addToButton = buttons->addButton(m_target.width > 0 ? tr("Add to “%1”").arg(shortName(m_target.name).replace(QStringLiteral("&"), QStringLiteral("&&")))
+                                                          : tr("Add to Open Document"),
+                                       QDialogButtonBox::ActionRole);
     m_exportButton = buttons->addButton(tr("Export Strip…"), QDialogButtonBox::ActionRole);
     m_exportButton->setToolTip(tr("Saves the strip as a PNG, with a GIF to watch and a JSON file, in a folder you choose."));
     root->addWidget(buttons);
@@ -196,6 +242,7 @@ FramesDialog::FramesDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_op
 
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(m_openButton, &QPushButton::clicked, this, &FramesDialog::openDocument);
+    connect(m_addToButton, &QPushButton::clicked, this, &FramesDialog::addToDocument);
     connect(m_exportButton, &QPushButton::clicked, this, &FramesDialog::exportStrip);
     connect(m_add, &QPushButton::clicked, this, &FramesDialog::addPictures);
     connect(m_remove, &QPushButton::clicked, this, &FramesDialog::removeSelected);
@@ -203,6 +250,19 @@ FramesDialog::FramesDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_op
     connect(m_down, &QPushButton::clicked, this, [this] { moveSelected(1); });
     const auto later = [this] { schedule(); };
     connect(m_height, &QSpinBox::valueChanged, this, later);
+    connect(m_cell, &QComboBox::currentIndexChanged, this, [this] {
+        const bool set = m_cell->currentData().toInt() == kCellSet;
+        if (set && m_strip.cellWidth > 0) {   // start from the cell on screen
+            const QSignalBlocker blockWidth(m_cellWidth), blockHeight(m_cellHeight);
+            m_cellWidth->setValue(m_strip.cellWidth);
+            m_cellHeight->setValue(m_strip.cellHeight);
+        }
+        m_cellWidth->setEnabled(set);
+        m_cellHeight->setEnabled(set);
+        schedule();
+    });
+    connect(m_cellWidth, &QSpinBox::valueChanged, this, later);
+    connect(m_cellHeight, &QSpinBox::valueChanged, this, later);
     connect(m_anchor, &QComboBox::currentIndexChanged, this, later);
     connect(m_motion, &QComboBox::currentIndexChanged, this, later);
     connect(m_ms, &QSpinBox::valueChanged, this, later);
@@ -289,6 +349,18 @@ void FramesDialog::start() {
     cut.shadow = m_shadow->isChecked();
     fr::StripOptions strip;
     strip.height = m_height->value();
+    switch (m_cell->currentData().toInt()) {
+    case kCellAsDocument:
+        strip.cellWidth = m_target.width;
+        strip.cellHeight = m_target.height;
+        break;
+    case kCellSet:
+        strip.cellWidth = m_cellWidth->value();
+        strip.cellHeight = m_cellHeight->value();
+        break;
+    default:
+        break;
+    }
     strip.anchor = m_anchor->currentData().toInt() == 1 ? fr::Anchor::Centre : fr::Anchor::Head;
     strip.frameMs = m_ms->value();
     strip.mirror = m_mirror->isChecked();
@@ -298,6 +370,7 @@ void FramesDialog::start() {
 
     m_running = true;
     m_openButton->setEnabled(false);
+    m_addToButton->setEnabled(false);
     m_exportButton->setEnabled(false);
     m_info->setText(tr("Cutting and aligning %n picture(s)…", nullptr, static_cast<int>(sources.size())));
     auto outcome = std::make_shared<Outcome>();
@@ -381,6 +454,7 @@ void FramesDialog::showStrip() {
     const bool has = !m_strip.clip.frames.empty();
     m_openButton->setEnabled(has);
     m_exportButton->setEnabled(has);
+    updateAddTo();
     m_playButton->setEnabled(has);
     m_scrub->setEnabled(has);
     if (!has) {
@@ -466,14 +540,45 @@ void FramesDialog::exportStrip() {
     m_info->setText(tr("Saved %1, .gif and .json in %2.").arg(qs(name + ".png"), QDir::toNativeSeparators(dir)));
 }
 
+void FramesDialog::updateAddTo() {
+    const bool has = !m_strip.clip.frames.empty();
+    const bool fits = has && m_strip.cellWidth == m_target.width && m_strip.cellHeight == m_target.height;
+    QString tip;
+    if (m_target.width <= 0)
+        tip = tr("No document is open. Open the first strip as a document; the next ones can then be added to it.");
+    else if (has && !fits)
+        tip = tr("“%1” is %2 × %3 px and this strip's cell is %4 × %5 px. Choose the document's size under Cell.")
+                  .arg(m_target.name, QString::number(m_target.width), QString::number(m_target.height), QString::number(m_strip.cellWidth),
+                       QString::number(m_strip.cellHeight));
+    else
+        tip = tr("Puts the strip's frames after the last frame of “%1”, under a tag with the strip's name. One undo step.").arg(m_target.name);
+    m_addToButton->setToolTip(tip);
+    m_addToButton->setEnabled(fits && m_target.width > 0 && m_addTo);
+}
+
 void FramesDialog::openDocument() {
     if (m_strip.clip.frames.empty() || !m_open) return;
-    AnimationTag tag;
-    tag.name = stripName().toStdString();
-    tag.fromFrame = 0;
-    tag.toFrame = static_cast<int>(m_strip.clip.frames.size()) - 1;
-    tag.repeat = 0;
-    m_open(m_strip.clip.frames, m_strip.clip.durations, {tag}, stripName());
+    // The same document the command line makes (frames --project), so that
+    // further strips can be added to it.
+    auto doc = fr::stripOnDocument(m_strip, stripName().toStdString());
+    if (!doc) {
+        QMessageBox::warning(this, tr("Frames from Pictures"), qs(doc.error().message));
+        return;
+    }
+    m_open(std::move(doc).value(), stripName());
+    accept();
+}
+
+void FramesDialog::addToDocument() {
+    if (m_strip.clip.frames.empty() || !m_addTo) return;
+    QString why = m_addTo(m_strip, stripName());
+    if (!why.isEmpty()) {
+        // The core names its function first: the reader needs only the reason.
+        const QLatin1String prefix("stripOnDocument: ");
+        if (why.startsWith(prefix)) why.remove(0, prefix.size());
+        QMessageBox::warning(this, tr("Frames from Pictures"), tr("The strip was not added: %1.").arg(why));
+        return;
+    }
     accept();
 }
 

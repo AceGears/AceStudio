@@ -37,9 +37,11 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
 - Every frame stands on the ground row, so a jump loses its height.
 - The head is taken as the top 42% of the figure, which suits a chibi hero; a tall figure with
   raised arms would be anchored on its arms (`--anchor centre` avoids that).
-- Joining several strips into one project is a command-line step (`frames --project ... --append`).
-  The dialog opens one strip as a new document and cannot add to an open one; in Lua it is done
-  by hand with `doc:add_frame`, `doc:set_cel` and `doc:add_tag`.
+- Joining several strips into one document: `frames --project ... --append` on the command line,
+  **Add to “name”** in the dialog (compiled by CI, not used by a person). The dialog has no margin
+  setting (it is 1 px), so a project made on the command line with `--margin 0` and a strip added
+  in the dialog stand one row apart: the dialog's text names the row the feet stand on. In Lua it
+  is done by hand with `doc:add_frame`, `doc:set_cel` and `doc:add_tag`.
 - The dialog (**Animation › Frames from Pictures…**) is compiled by CI and opened by the UI audit
   there; nobody has used it. The MCP tools are compiled by CI and not exercised. Nothing of this
   has run on the test PC, and it has not yet been fed by `ai generate --reference` in one go.
