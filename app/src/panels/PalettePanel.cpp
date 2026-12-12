@@ -216,7 +216,7 @@ void PalettePanel::rebuild() {
         const auto& pal = m_view->document().palette();
         for (const auto& c : pal.colors()) colors << toQColor(c);
         m_name->setText(QStringLiteral("<b>%1</b> — %2%3").arg(qs(pal.name()).toHtmlEscaped())
-                            .arg(tr("%n color(s)", nullptr, static_cast<int>(pal.size())))
+                            .arg(counted(static_cast<qsizetype>(pal.size()), tr("1 colour"), tr("%1 colours")))
                             .arg(locked ? tr(" — locked") : QString()));
     } else {
         m_name->setText(tr("No document open"));

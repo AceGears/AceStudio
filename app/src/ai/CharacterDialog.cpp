@@ -396,7 +396,7 @@ void CharacterDialog::refreshPalette() {
     for (int i = 0; i < n; ++i) p.fillRect((i % perRow) * cell, (i / perRow) * cell, cell - 1, cell - 1, toQColor(cols[static_cast<std::size_t>(i)]));
     p.end();
     m_palette->setPixmap(pm);
-    m_palette->setToolTip(tr("%n colour(s)", nullptr, n));
+    m_palette->setToolTip(counted(n, tr("1 colour"), tr("%1 colours")));
 }
 
 std::optional<fs::path> CharacterDialog::selectedPath() const {

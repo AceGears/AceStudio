@@ -54,4 +54,8 @@ inline QString fromPath(const std::filesystem::path& p) {
 
 inline QString qs(const std::string& s) { return QString::fromStdString(s); }
 
+// "1 file" or "3 files": `many` holds %1 for the number. Not tr("%n file(s)"),
+// which Qt shows as written when there is no translation file, and there is none.
+inline QString counted(qsizetype n, const QString& one, const QString& many) { return n == 1 ? one : many.arg(n); }
+
 } // namespace acestudio::ui

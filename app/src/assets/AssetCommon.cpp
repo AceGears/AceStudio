@@ -98,7 +98,7 @@ bool writeAssetFiles(QWidget* parent, AssetWriteOptions opts, const std::filesys
     for (const auto& p : plan.value().existing)
         if (p != confirmedFile) others << fromPath(p.filename());
     if (!others.isEmpty()) {
-        const QString list = others.size() > 8 ? QObject::tr("%n file(s)", nullptr, static_cast<int>(others.size())) : others.join('\n');
+        const QString list = others.size() > 8 ? counted(others.size(), QObject::tr("1 file"), QObject::tr("%1 files")) : others.join('\n');
         if (QMessageBox::question(parent, title, QObject::tr("These files already exist. Replace them?\n\n%1").arg(list),
                                   QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes)
             return false;

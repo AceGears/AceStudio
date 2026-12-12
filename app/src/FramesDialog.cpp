@@ -471,9 +471,7 @@ void FramesDialog::finished() {
     if (m_playing) m_frame = 0;
     showStrip();
     QStringList lines;
-    // Not tr("%n frame(s)"): without a translation file that is shown as written.
-    const int count = static_cast<int>(m_strip.clip.frames.size());
-    lines << (count == 1 ? tr("1 frame") : tr("%1 frames").arg(count)) +
+    lines << counted(static_cast<qsizetype>(m_strip.clip.frames.size()), tr("1 frame"), tr("%1 frames")) +
                  tr(" of %1 × %2 px; the feet stand on row %3.").arg(m_strip.cellWidth).arg(m_strip.cellHeight).arg(m_strip.groundRow);
     for (const std::string& note : m_strip.notes) {
         QString text = qs(note);

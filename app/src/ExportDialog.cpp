@@ -351,7 +351,7 @@ bool ExportDialog::runExport() {
     }
     bool overwrite = false;
     if (!existing.isEmpty()) {
-        const QString list = existing.size() > 4 ? tr("%n file(s)", nullptr, static_cast<int>(existing.size()))
+        const QString list = existing.size() > 4 ? counted(existing.size(), tr("1 file"), tr("%1 files"))
                                                  : existing.join(QLatin1Char('\n'));
         if (QMessageBox::question(this, windowTitle(), tr("Replace existing files?\n\n%1").arg(list),
                                   QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes)
@@ -390,7 +390,7 @@ bool ExportDialog::runExport() {
             eo.overwrite = true;   // confirmed above
             auto e = writeSheetFiles(m_doc, range, so, sheetPng, eo);
             if (!e) return fail(e.error());
-            m_result += tr(", plus %n engine file(s)", nullptr, static_cast<int>(e.value().files.size()));
+            m_result += counted(static_cast<qsizetype>(e.value().files.size()), tr(", plus 1 engine file"), tr(", plus %1 engine files"));
         }
         break;
     }
