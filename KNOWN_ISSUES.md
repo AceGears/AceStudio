@@ -81,7 +81,7 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
   Later that day the owner ran an installer by hand. It was the older file of the same name in
   `Downloads` (`808c32e`, 29 November), not the one in `Downloads\AceStudio-nightly\`. After
   that the `32eb484` installer in that folder started when it was run again, and installed;
-  so did `d3100ff`. What changed on the PC is not known. The PC is on `d3100ff`.
+  so did `d3100ff` and `816de90`. What changed on the PC is not known. The PC is on `816de90`.
 - Not tried on the PC: the Export "replace?" question, and a sheet that wraps (only through the
   command line there, not through the dialog).
 
