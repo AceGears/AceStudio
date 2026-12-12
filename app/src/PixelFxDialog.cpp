@@ -10,7 +10,6 @@
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QGridLayout>
-#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
@@ -18,7 +17,6 @@
 #include <QPixmap>
 #include <QPushButton>
 #include <QRandomGenerator>
-#include <QScreen>
 #include <QSignalBlocker>
 #include <QSlider>
 #include <QSpinBox>
@@ -259,10 +257,7 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
     connect(m_backdrop, &QComboBox::currentIndexChanged, this, [this] { drawFrame(); });
     if (first) m_tree->setCurrentItem(first);
     // As large as is comfortable, and never larger than the screen it opens on.
-    QSize wanted(980, 760);
-    if (const QScreen* onScreen = parent ? parent->screen() : QGuiApplication::primaryScreen())
-        wanted = wanted.boundedTo(onScreen->availableGeometry().size() - QSize(32, 64));   // the frame and the title bar
-    resize(wanted);
+    resize(openingSize(parent, QSize(980, 760)));
 }
 
 QString PixelFxDialog::currentId() const {

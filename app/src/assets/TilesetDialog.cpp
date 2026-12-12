@@ -249,7 +249,7 @@ TilesetDialog::TilesetDialog(AiService& ai, DocumentView* view, OpenImageFn open
     addSource(tr("dense short green grass lawn, solid green"));
     retitleSources();
     noDefaultButtons(this);
-    resize(1180, 760);
+    resize(openingSize(parent, QSize(1180, 760)));   // 760 px is more than a 1366 x 768 screen shows
     rebuild();
 }
 

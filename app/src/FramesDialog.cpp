@@ -22,7 +22,6 @@
 #include <QPixmap>
 #include <QPointer>
 #include <QPushButton>
-#include <QScreen>
 #include <QScrollArea>
 #include <QSignalBlocker>
 #include <QSlider>
@@ -309,10 +308,7 @@ FramesDialog::FramesDialog(OpenFn open, AddFn addTo, Target target, QWidget* par
     connect(m_backdrop, &QComboBox::currentIndexChanged, this, [this] { drawFrame(); });
     showStrip();
     // As large as is comfortable, and never larger than the screen it opens on.
-    QSize wanted(1000, 660);
-    if (const QScreen* onScreen = parent ? parent->screen() : QGuiApplication::primaryScreen())
-        wanted = wanted.boundedTo(onScreen->availableGeometry().size() - QSize(32, 64));   // the frame and the title bar
-    resize(wanted);
+    resize(openingSize(parent, QSize(1000, 660)));
 }
 
 FramesDialog::~FramesDialog() {

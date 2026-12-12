@@ -50,9 +50,10 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
   (the walk passed) and a picture that is refused. The MCP tools are compiled by CI and not
   exercised. It has not yet been fed by `ai generate --reference` in one go.
 - Dialogs on small screens: the UI audit's limit is calibrated on two dialogs only, and it
-  measures the least height, not the height a dialog opens at. The Tileset Generator opens
-  760 px high, more than a 1366 × 768 screen shows; it was not looked at on such a screen. No
-  dialog was looked at on a screen smaller than the test PC's.
+  measures the least height, not the height a dialog opens at. The three dialogs that ask for
+  more than 690 px (Frames from Pictures, Effect Generator, Tileset Generator) open no larger
+  than the screen they open on; the Tileset Generator's part of that is compiled by CI and was
+  not looked at. No dialog was looked at on a screen smaller than the test PC's.
 
 ## Effect Generator on the test PC (29 November 2026)
 

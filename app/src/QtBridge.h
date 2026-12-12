@@ -7,8 +7,12 @@
 #include "acestudio/core/Image.h"
 
 #include <QColor>
+#include <QGuiApplication>
 #include <QImage>
+#include <QScreen>
+#include <QSize>
 #include <QString>
+#include <QWidget>
 
 #include <filesystem>
 
@@ -53,6 +57,15 @@ inline QString fromPath(const std::filesystem::path& p) {
 }
 
 inline QString qs(const std::string& s) { return QString::fromStdString(s); }
+
+// The size a dialog opens at: the size wanted, and no larger than the screen
+// it opens on shows above the taskbar, less a window's frame and title bar.
+// A dialog that opens larger has its buttons under the taskbar (two did, on
+// the test PC's 1536 x 864 screen).
+inline QSize openingSize(const QWidget* parent, QSize wanted) {
+    const QScreen* screen = parent ? parent->screen() : QGuiApplication::primaryScreen();
+    return screen ? wanted.boundedTo(screen->availableGeometry().size() - QSize(32, 64)) : wanted;
+}
 
 // "1 file" or "3 files": `many` holds %1 for the number. Not tr("%n file(s)"),
 // which Qt shows as written when there is no translation file, and there is none.
