@@ -35,6 +35,7 @@
 #include <QToolBar>
 #include <QToolButton>
 
+#include <algorithm>
 #include <cstdio>
 #include <functional>
 #include <utility>
@@ -44,10 +45,16 @@ namespace acestudio::ui {
 namespace {
 
 struct Audit {
-    QJsonArray unnamed, unreachable, windows, actions, skipped;
-    QSet<QString> seen;   // window|class|name, so repeated windows are counted once
+    QJsonArray unnamed, unreachable, windows, actions, skipped, tooTall;
+    QSet<QString> seen;       // window|class|name, so repeated windows are counted once
+    QSet<QString> tallSeen;   // dialogs already listed as too tall
     int controls = 0;
 };
+
+// A dialog has to fit a 1366 x 768 laptop screen: 728 px above the taskbar,
+// less its title bar and frame. Taller, and its buttons lie under the
+// taskbar (seen with Frames from Pictures on a 1536 x 864 screen).
+constexpr int kDialogHeightLimit = 690;
 
 bool interactive(QWidget* w) {
     // Scroll bars and table headers are announced with their view, and tab
@@ -106,8 +113,18 @@ bool closeModal(Audit& a, const QString& context) {
     QWidget* m = QApplication::activeModalWidget();
     if (!m) return false;
     auditWindow(m, a, context);
-    if (auto* d = qobject_cast<QDialog*>(m)) d->reject();
-    else m->close();
+    if (auto* d = qobject_cast<QDialog*>(m)) {
+        // As it opens, and as small as its layout lets it be made.
+        const int needs = std::max({d->height(), d->minimumSizeHint().height(), d->minimumHeight()});
+        const QString name = windowName(d);
+        if (needs > kDialogHeightLimit && !a.tallSeen.contains(name)) {
+            a.tallSeen.insert(name);
+            a.tooTall.append(QStringLiteral("%1 (%2 px)").arg(name).arg(needs));
+        }
+        d->reject();
+    } else {
+        m->close();
+    }
     return true;
 }
 
@@ -258,7 +275,8 @@ int runUiAudit(MainWindow& window, const QString& reportPath, const QString& pro
     QJsonObject report{{"actions", a.actions},       {"skipped", a.skipped},         {"windows", a.windows},
                        {"controls", a.controls},     {"unnamed", a.unnamed},         {"unreachable", a.unreachable},
                        {"autosave", autosave},       {"minimumWidth", std::max(minimumWidth, widestWorkspace.second)},
-                       {"widestWorkspace", widestWorkspace.first}};
+                       {"widestWorkspace", widestWorkspace.first}, {"tooTall", a.tooTall},
+                       {"dialogHeightLimit", kDialogHeightLimit}};
     QFile f(reportPath);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return 2;
     f.write(QJsonDocument(report).toJson());
