@@ -645,6 +645,7 @@ Result<StripFiles> writeStrip(const StripResult& strip, const std::filesystem::p
                      {"floatingFrames", chk.floatingFrames},
                      {"legChange", chk.legChange},
                      {"sameLegSteps", chk.sameLegSteps},
+                     {"heldFrames", chk.heldFrames},
                      {"issues", chk.issues}}}};
     out.jsonText = doc.dump(2);
     if (auto st = writeFileAtomic(out.json, std::vector<std::uint8_t>(out.jsonText.begin(), out.jsonText.end())); !st) return st.error();

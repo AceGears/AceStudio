@@ -157,8 +157,8 @@ Image rotateSprite(const Image& sprite, double radians);
 // Automatic checks of a clip: pixel-count drift (parts lost or doubled),
 // frame-to-frame jumps, the loop seam, one-frame flicker, mirrored frames,
 // parts popping through each other, feet that leave the ground during a
-// walk, legs that only slide or barely move, and a walk that steps with
-// one leg twice.
+// walk, legs that only slide or barely move, a walk that steps with one leg
+// twice, and frames that repeat the frame before them.
 struct ClipCheck {
     double maxAreaChange = 0;   // largest relative change of opaque area vs frame 0
     double minNeighbourIoU = 1; // lowest silhouette overlap of consecutive frames
@@ -185,6 +185,16 @@ struct ClipCheck {
     // Front views: pairs of frames half a cycle apart in which the same leg
     // steps (the walk limps).
     int sameLegSteps = 0;
+    // Frames (counted from 0) that repeat the frame before them, so that the
+    // motion pauses. Among separate drawings (Clip::redrawn, whatever the
+    // action): a frame of which 4% or less differs; this is an issue.
+    // Measured on eight strips of generated pictures: the four repeated
+    // pictures changed 1 to 2% of the figure, every other step 9% and more.
+    // In a walk, run or sprint moved by the rig: a frame equal to the one
+    // before; counted here and not an issue (small sprites move by whole
+    // pixels, and the 21 px test knight's walk has two such frames).
+    // In a loop the first frame is compared with the last.
+    std::vector<int> heldFrames;
     std::vector<std::string> issues;
 };
 ClipCheck checkClip(const Clip& clip);

@@ -5,6 +5,20 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
 ## [0.10.0] — 2026-11-01 — Premium AI game asset studio (unreleased)
 
 ### Added
+- **A picture that repeats the one before it is reported.** In a strip made of separate drawings
+  (`frames`, Frames from Pictures, `ace.frames_to_strip`, the MCP tool) the check now says "Frame 6
+  hardly differs from frame 5; the motion pauses there" when 4% or less of the figure changes.
+  Measured on the eight walk and run strips made from this project's generated pictures: four of
+  the 64 pictures were the one before drawn again (1 to 2% changed; every other step 9% and
+  more), in walk east, walk north and twice in run north, and nothing had said so. The check now
+  names exactly those four. For animations moved by the rig, frames equal to the one before are
+  counted (`ClipCheck::heldFrames`) and not reported: the 21 px test knight's walk has two, and
+  whether that reads as a pause was not judged. The top-part message now counts frames from one,
+  as the timeline does.
+- **Motion sheet** for reviews (`.claude/skills/animation-quality/scripts/motion_sheet.py`): one
+  picture of an animation for a reviewer who cannot play it: the frames enlarged, what changed
+  from each frame to the next, and where the feet touch the ground, frame by frame. It is how the
+  repeated pictures above were found. The review skill asks for it before a verdict.
 - **Generated pictures to a sprite strip, without AI** (`core/FrameStrip.h`). An image model draws
   one frame per picture, wherever and at whatever size it likes. `acestudio-cli frames
   <picture.png>... --out <folder> [--height H] [--cell WxH] [--anchor head|centre] [--action walk]`

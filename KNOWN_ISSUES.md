@@ -34,6 +34,12 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
   without an outline on a grey background fits the same description (one such mistake and one
   scene among 17 pictures flagged). On dark backgrounds shadows are not looked for.
 - A background with a gradient or a vignette is refused or cut badly: use `ai remove-bg`.
+- The eight walk and run strips made from the generated hero pictures have four repeated
+  pictures (walk east frame 6, walk north frame 7, run north frames 3 and 8): an in-between
+  picture came out the same as the key pose before or after it. The check reports them; the pictures have to be
+  generated again or left out, which was not done. The steps of those strips are also uneven
+  (walk south changes 36, 13, 12, 32, 34, 16, 11 and 15% of the figure from frame to frame);
+  nothing checks that.
 - Every frame stands on the ground row, so a jump loses its height.
 - The head is taken as the top 42% of the figure, which suits a chibi hero; a tall figure with
   raised arms would be anchored on its arms (`--anchor centre` avoids that).

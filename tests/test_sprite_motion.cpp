@@ -661,4 +661,74 @@ TEST_CASE("Frames that are separate drawings are compared by close colours, not 
     // A head that really is missing is still reported: frame 2 drawn without it.
     c.frames[1].fillRect({0, 0, 40, 14}, Rgba8::transparent());
     CHECK(topPartIssues(c) == 1);
+    // The frame is named as the timeline counts it, from one.
+    bool named = false;
+    for (const std::string& issue : checkClip(c).issues) named = named || issue.find("pixels in frame 2;") != std::string::npos;
+    CHECK(named);
+}
+
+// Found by looking at the first real strips in a motion sheet (2026-12): of the
+// eight generated pictures of a run, two were the picture before them drawn
+// again (1% of the figure changed, where every real step changed 9% and more).
+// The cycle paused twice, and no check said so.
+TEST_CASE("A frame that hardly differs from the one before is a pause", "[motion][check]") {
+    const auto shade = [](const Image& img, int by) {
+        Image out = img;
+        for (Rgba8& p : out.pixels())
+            if (p.a > 0) p = Rgba8{static_cast<std::uint8_t>(p.r - by), static_cast<std::uint8_t>(p.g - by), static_cast<std::uint8_t>(p.b - by), 255};
+        return out;
+    };
+    const auto says = [](const ClipCheck& chk, const std::string& text) {
+        for (const std::string& issue : chk.issues)
+            if (issue.find(text) != std::string::npos) return true;
+        return false;
+    };
+    SECTION("separate drawings: the same pose drawn again") {
+        Clip c = walkOf({0, 4, 7, 7, 4, -3});
+        c.redrawn = true;
+        c.frames[3] = shade(c.frames[3], 5);                 // the third pose again, a shade darker
+        c.frames[3].setPixel(13, 20, Rgba8{250, 250, 250, 255});   // and not quite the same drawing
+        const ClipCheck chk = checkClip(c);
+        CHECK(chk.heldFrames == std::vector<int>{3});
+        CHECK(says(chk, "Frame 4 hardly differs from frame 3"));
+    }
+    SECTION("separate drawings whose poses all differ have none") {
+        Clip c = walkOf({0, 4, 7, 3, -1, -3});
+        c.redrawn = true;
+        for (std::size_t i = 0; i < c.frames.size(); ++i) c.frames[i] = shade(c.frames[i], static_cast<int>(i) * 3);
+        CHECK(checkClip(c).heldFrames.empty());
+    }
+    SECTION("the last frame against the first, in a loop") {
+        Clip c = walkOf({0, 4, 7, 4, 0});
+        c.redrawn = true;
+        const ClipCheck loop = checkClip(c);
+        CHECK(loop.heldFrames == std::vector<int>{0});
+        CHECK(says(loop, "Frame 1 hardly differs from frame 5"));
+        c.loops = false;
+        CHECK(checkClip(c).heldFrames.empty());
+    }
+    SECTION("a walk moved by the rig: only a frame equal to the one before, and it is counted, not reported") {
+        // One pixel of a foot is a step for a small sprite, and no pause.
+        Clip c = walkOf({0, 4, 7, 7, 4, -3});
+        c.frames[3].setPixel(8, 61, Rgba8::transparent());
+        CHECK(checkClip(c).heldFrames.empty());
+        // The rig moves whole pixels, and on a small sprite two of its eight walk frames come out
+        // equal (the 21 px knight's do). Whether that reads as a pause was not judged.
+        c = walkOf({0, 4, 7, 7, 4, -3});
+        const ClipCheck chk = checkClip(c);
+        CHECK(chk.heldFrames == std::vector<int>{3});
+        CHECK_FALSE(says(chk, "hardly differ"));
+    }
+    SECTION("an idle moved by the rig may hold a pose") {
+        Clip c = walkOf({0, 0, 1, 1});
+        c.name = "idle";
+        CHECK(checkClip(c).heldFrames.empty());
+    }
+    SECTION("several are named together") {
+        Clip c = walkOf({0, 4, 4, 7, 7, -3});
+        c.redrawn = true;
+        const ClipCheck chk = checkClip(c);
+        CHECK(chk.heldFrames == std::vector<int>{2, 4});
+        CHECK(says(chk, "Frames 3 and 5 hardly differ from the frames before them"));
+    }
 }

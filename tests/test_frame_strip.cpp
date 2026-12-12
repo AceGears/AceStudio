@@ -976,6 +976,7 @@ TEST_CASE("A strip is written as a PNG, a GIF and JSON, and replaces nothing una
     CHECK(j["notes"].is_array());
     CHECK(j["check"]["issues"].is_array());
     CHECK(j["check"].contains("legChange"));
+    CHECK(j["check"]["heldFrames"].is_array());   // frames that repeat the one before, counted from 0
 
     // Nothing is replaced unasked, and a name is not a path.
     auto again = writeStrip(strip, dir.path(), "hero_walk");

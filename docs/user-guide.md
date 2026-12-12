@@ -340,6 +340,10 @@ acestudio-cli frames walk0.png walk1.png walk2.png walk3.png --out strips --name
 acestudio-cli cutout prop.png --out prop_cut.png --key --shadow
 ```
 
+With `--action walk` (or run, sprint, idle) the strip is checked as that motion; whatever the
+action, a picture that hardly differs from the one before it is reported ("Frame 6 hardly differs
+from frame 5; the motion pauses there"): generate that picture again or leave it out.
+
 With `--cell 80x84` every strip of a character has the same cell and the same pivot. Such strips
 go into one project, a tag each, and from there into a sheet with Godot and Unity files:
 

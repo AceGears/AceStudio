@@ -1125,6 +1125,27 @@ int sameLegSteps(const Clip& clip, const LegBand& band) {
 
 } // namespace
 
+namespace {
+// The share of the pixels either frame covers that differ between them: there
+// in one and not the other, or further apart in colour than the tolerance.
+// 1 for frames of different sizes.
+double changedShare(const Image& a, const Image& b, int tolerance) {
+    if (a.width() != b.width() || a.height() != b.height()) return 1.0;
+    std::size_t covered = 0, changed = 0;
+    const auto& pa = a.pixels();
+    const auto& pb = b.pixels();
+    for (std::size_t i = 0; i < pa.size(); ++i) {
+        const Rgba8 p = pa[i], q = pb[i];
+        if (p.a == 0 && q.a == 0) continue;
+        ++covered;
+        if ((p.a == 0) != (q.a == 0) || std::abs(int{p.r} - int{q.r}) > tolerance || std::abs(int{p.g} - int{q.g}) > tolerance ||
+            std::abs(int{p.b} - int{q.b}) > tolerance)
+            ++changed;
+    }
+    return covered == 0 ? 0.0 : static_cast<double>(changed) / static_cast<double>(covered);
+}
+} // namespace
+
 ClipCheck checkClip(const Clip& clip) {
     ClipCheck r;
     if (clip.frames.empty()) {
@@ -1169,7 +1190,7 @@ ClipCheck checkClip(const Clip& clip) {
             if (!top.framesLost.empty())
                 r.issues.push_back("The top part of the sprite (head, horns or wing tip) loses " +
                                    std::to_string(static_cast<int>(std::lround((1.0 - top.minPresence) * 100))) + "% of its pixels in frame " +
-                                   std::to_string(top.worstFrame) + "; it is hidden, squashed or cut off.");
+                                   std::to_string(top.worstFrame + 1) + "; it is hidden, squashed or cut off.");   // as the timeline counts
         }
     }
     // A frame that is the mirror of the one before it reads as the sprite
@@ -1181,6 +1202,29 @@ ClipCheck checkClip(const Clip& clip) {
             r.mirrorFlips += isMirrorFlip(clip.frames[i], clip.frames[(i + 1) % n]) ? 1 : 0;
         if (r.mirrorFlips > 0)
             r.issues.push_back(std::to_string(r.mirrorFlips) + " frame(s) are a left-right mirror of the frame before; the sprite flips instead of moving.");
+    }
+    // A frame that repeats the one before it: the motion pauses. Separate
+    // drawings are meant to be separate poses whatever they show, so there it
+    // is an issue; the rig's repeated frames are counted only (see ClipCheck).
+    const bool steps = clip.name == "walk" || clip.name == "run" || clip.name == "sprint";
+    if ((steps || clip.redrawn) && clip.frames.size() >= 2) {
+        const int tolerance = clip.redrawn ? 64 : 0;
+        const double held = clip.redrawn ? 0.04 : 0.0;
+        const std::size_t n = clip.frames.size();
+        for (std::size_t i = clip.loops && n > 2 ? 0 : 1; i < n; ++i)
+            if (changedShare(clip.frames[(i + n - 1) % n], clip.frames[i], tolerance) <= held) r.heldFrames.push_back(static_cast<int>(i));
+        if (!clip.redrawn) {
+            // counted, not reported
+        } else if (r.heldFrames.size() == 1) {
+            const int at = r.heldFrames.front();
+            r.issues.push_back("Frame " + std::to_string(at + 1) + " hardly differs from frame " +
+                               std::to_string(at == 0 ? static_cast<int>(n) : at) + "; the motion pauses there.");
+        } else if (!r.heldFrames.empty()) {
+            std::string list;
+            for (std::size_t k = 0; k < r.heldFrames.size(); ++k)
+                list += (k == 0 ? "" : k + 1 == r.heldFrames.size() ? " and " : ", ") + std::to_string(r.heldFrames[k] + 1);
+            r.issues.push_back("Frames " + list + " hardly differ from the frames before them; the motion pauses there.");
+        }
     }
     if (clip.depthPops > 0)
         r.issues.push_back("Two overlapping parts swap depth " + std::to_string(clip.depthPops) + " time(s); one pops through the other.");

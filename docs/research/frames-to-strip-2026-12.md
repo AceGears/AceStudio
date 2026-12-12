@@ -97,6 +97,30 @@ tags, a sheet of 640 x 672 px, a Godot SpriteFrames file with eight animations a
 animation files. The lowest opaque row is row 83 in all 64 cells. The files were not opened in
 Godot or Unity.
 
+## Repeated pictures
+
+Looking at the eight strips in a motion sheet (the review skill's `motion_sheet.py`: the frames,
+what changed from each to the next, and where the feet touch the ground) showed what the strips
+themselves and the checks had not: four of the 64 pictures repeat the picture before them. The
+generator, asked for the pose between two key poses, drew one of the two again (twice the one
+before, twice the one after).
+
+| Strip | Share of the figure that changes from frame to frame, % (colours within 64 the same) |
+|---|---|
+| walk south | 15, 36, 13, 12, 32, 34, 16, 11 |
+| walk west | 43, 39, 17, 38, 15, 17, 40, 39 |
+| walk east | 26, 40, 27, 24, 41, **2**, 43, 33 |
+| walk north | 9, 32, 9, 14, 31, 33, **1**, 19 |
+| run south | 49, 49, 44, 52, 28, 30, 32, 39 |
+| run west | 47, 49, 30, 32, 49, 49, 35, 24 |
+| run east | 39, 50, 13, 32, 39, 40, 56, 11 |
+| run north | 48, 63, **1**, 42, 41, 51, 44, **1** |
+
+The first number of a row is frame 1 against the last frame. `checkClip` now reports a frame of
+which 4% or less changes (between the 2% of a repeat and the 9% of the smallest real step), for
+strips of separate drawings; on these strips it names those four frames and no other. The uneven
+steps (12% next to 36%) are not checked: no measurement here says how uneven a walk may be.
+
 ## What it does not do
 
 - **Black, grey and nothing else were measured.** No picture on white or on a key colour such as
