@@ -62,8 +62,14 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
   still on `b5f9e9b`, so nothing since then (layered effects, play backwards, klein from the
   command line) has run there. `8b34f24` (the GIF beside every strip, the advice when a walk does
   not step) matched its hash, and when it was run nothing was installed and the file was gone from
-  Downloads afterwards. Six of the last nine nightlies have been blocked: signing the
-  installer, or an exclusion the owner sets in their security software, is what would end this.
+  Downloads afterwards. `32eb484` (2026-12-12: everything under "Generated pictures to a strip",
+  with the Frames from Pictures dialog) was downloaded into `Downloads\AceStudio-nightly\`, its
+  size and SHA-256 matched the release, AceStudio was not running, and running it was refused
+  with "access is denied"; the file stayed where it was. Nothing further was tried. Norton 360 is
+  the PC's active antivirus (Windows Defender is off). The PC is still on `b5f9e9b`, whose
+  command line has no `frames`, so none of that work has run there. Seven of the last ten
+  nightlies have been blocked: signing the installer, or an exclusion the owner sets in their
+  security software, is what would end this.
 - Not tried on the PC: the Export "replace?" question, and a sheet that wraps (only through the
   command line there, not through the dialog).
 
