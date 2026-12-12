@@ -109,7 +109,11 @@ Godot or Unity.
 - **A jump loses its height:** every frame stands on the ground row.
 - **A scene with a dark or plain border** can pass as a picture with a flat background and come
   out barely cut. The result says when the subject touches the picture's edge.
-- **The dialog has not been used by anyone.** Animation › Frames from Pictures is compiled by CI
-  and opened by the UI audit; the core, the command line and Lua are what was run.
-- Not run on the test PC, and not yet on pictures made by `ai generate --reference` in one go:
-  the 198 pictures were generated earlier by the same model through a script.
+- **The dialog has not been used by its owner.** On 12 December 2026 it was run on the test PC
+  through this session's control of the PC (nightlies `32eb484` and `d3100ff`): eight walk
+  pictures added, played, opened as a document, a run strip added to it, saved. The first run
+  showed what no test here could: the dialog was higher than the screen (822 px on 816), its
+  buttons under the taskbar. The command line there made the same strip, pixel for pixel, as
+  this machine's build.
+- Not yet on pictures made by `ai generate --reference` in one go: the 198 pictures were
+  generated earlier by the same model through a script.

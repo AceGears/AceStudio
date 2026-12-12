@@ -38,13 +38,21 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
 - The head is taken as the top 42% of the figure, which suits a chibi hero; a tall figure with
   raised arms would be anchored on its arms (`--anchor centre` avoids that).
 - Joining several strips into one document: `frames --project ... --append` on the command line,
-  **Add to “name”** in the dialog (compiled by CI, not used by a person). The dialog has no margin
+  **Add to “name”** in the dialog (tried on the test PC, see below). The dialog has no margin
   setting (it is 1 px), so a project made on the command line with `--margin 0` and a strip added
   in the dialog stand one row apart: the dialog's text names the row the feet stand on. In Lua it
   is done by hand with `doc:add_frame`, `doc:set_cel` and `doc:add_tag`.
-- The dialog (**Animation › Frames from Pictures…**) is compiled by CI and opened by the UI audit
-  there; nobody has used it. The MCP tools are compiled by CI and not exercised. Nothing of this
-  has run on the test PC, and it has not yet been fed by `ai generate --reference` in one go.
+- On the test PC (12 December 2026, nightlies `32eb484` and `d3100ff`, through this session's
+  control of the PC; its owner has not used the dialog): `frames` on the command line, and in
+  **Animation › Frames from Pictures…** adding eight pictures, the preview, Cell, Open as
+  Document, Add to “name”, its refusal of a tag that exists, Undo and Redo, and saving. Not tried
+  there: Export Strip, Move Up and Down, Remove, the two cut options, Colours, Motion's warning
+  (the walk passed) and a picture that is refused. The MCP tools are compiled by CI and not
+  exercised. It has not yet been fed by `ai generate --reference` in one go.
+- Dialogs on small screens: the UI audit's limit is calibrated on two dialogs only, and it
+  measures the least height, not the height a dialog opens at. The Tileset Generator opens
+  760 px high, more than a 1366 × 768 screen shows; it was not looked at on such a screen. No
+  dialog was looked at on a screen smaller than the test PC's.
 
 ## Effect Generator on the test PC (29 November 2026)
 
@@ -70,6 +78,10 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
   command line has no `frames`, so none of that work has run there. Seven of the last ten
   nightlies have been blocked: signing the installer, or an exclusion the owner sets in their
   security software, is what would end this.
+  Later that day the owner ran an installer by hand. It was the older file of the same name in
+  `Downloads` (`808c32e`, 29 November), not the one in `Downloads\AceStudio-nightly\`. After
+  that the `32eb484` installer in that folder started when it was run again, and installed;
+  so did `d3100ff`. What changed on the PC is not known. The PC is on `d3100ff`.
 - Not tried on the PC: the Export "replace?" question, and a sheet that wraps (only through the
   command line there, not through the dialog).
 

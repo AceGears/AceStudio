@@ -28,15 +28,21 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
     crashed); the strips match the sheet that hand-written scripts made from the same pictures to
     within a pixel. Numbers and limits: `docs/research/frames-to-strip-2026-12.md`. Run on this
     machine's build of the core and the CLI; the Lua functions are tested; the MCP tools are
-    compiled by CI and not exercised; not run on the test PC.
+    compiled by CI and not exercised. On the test PC (nightly `32eb484`) `frames` made, from eight
+    of those pictures, the same strip pixel for pixel as this machine's build.
   - In the app: **Animation › Frames from Pictures…** (add the pictures, set the figure's height,
     watch the strip play, open it as a document or export it). The work runs off the UI thread.
-    Compiled by CI and opened by its UI audit; not yet used by a person.
+    Run on the test PC through this session's control of it (nightly `32eb484`, eight walk
+    pictures: added, played, opened as a document, saved); its owner has not used it. Not tried
+    there: Export Strip, Move Up and Down, Remove, the two cut options and Colours.
   - The dialog can add a strip to the open document (**Add to “name”**, one undo step, the
     strip's name as the tag), and has a **Cell** choice for it: the smallest that fits, the open
     document's, or one set by hand. **Open as Document** now makes the document the command line
-    makes (`frames --project`), so strips from either go together. Compiled by CI and opened by
-    its UI audit; not used by a person.
+    makes (`frames --project`), so strips from either go together. Run on the test PC the same
+    way: a run strip added to the walk document gave 16 frames under two tags on one layer; a
+    name the document already had was refused with the reason; Undo and Redo took the eight
+    frames out and put them back in one step. The saved project exported from the command line
+    there as a sheet with Godot and Unity files, which were not opened in an engine.
 - `acestudio-cli frames --project <file.acestudio> [--tag NAME] [--append]` puts the strip into a
   project as frames under a tag, so a character's strips (one per direction and motion, built with
   one `--cell`) become one project that `export --format sheet --engines godot,unity` turns into a
@@ -97,6 +103,20 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
   `cli_smoke`; an end-to-end run with the model needs the test PC.
 
 ### Fixed
+- **Frames from Pictures** and the **Effect Generator** were higher than the test PC's screen
+  (1536 × 864, 816 px above the taskbar), so their buttons lay under the taskbar: they needed
+  822 and 919 px. Seen on the first run of nightly `32eb484` there; the Effect Generator's
+  options added since `b5f9e9b`, the last nightly run there, had not been seen on a screen. Both
+  now have
+  their options two to a row, and open no larger than the screen: 660 and 752 px on the test PC
+  (nightly `d3100ff`, window sizes read from Windows, buttons seen). The Effect Generator's
+  preview is at least 320 px high instead of 400 and takes the rest of the height. In Frames
+  from Pictures the text on what the cut found has four lines and scrolls.
+- The UI audit measures the least height every dialog's layout allows, so this is caught in CI.
+  It runs offscreen, where the two dialogs measured 12 to 15% more than on the PC; its limit of
+  770 px stands for 690 px on a 1366 × 768 screen by those two measurements alone.
+- "8 frame(s)", "3 file(s)" and "16 color(s)" read "8 frames", "3 files" and "16 colours" (six
+  texts; compiled by CI, the first seen on the test PC).
 - A crash while the app closed with a document open: a closing view told the AI service, already
   deleted, that drawing had stopped. Found by the UI audit's crash report
   (`AiService::setDrawing`); the connections now go with the AI service.
