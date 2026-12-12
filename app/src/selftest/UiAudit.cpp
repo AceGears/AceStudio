@@ -26,6 +26,7 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QMenuBar>
+#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPointer>
 #include <QSet>
@@ -52,9 +53,14 @@ struct Audit {
 };
 
 // A dialog has to fit a 1366 x 768 laptop screen: 728 px above the taskbar,
-// less its title bar and frame. Taller, and its buttons lie under the
-// taskbar (seen with Frames from Pictures on a 1536 x 864 screen).
-constexpr int kDialogHeightLimit = 690;
+// less its title bar and frame, is 690 px. Taller, and its buttons lie under
+// the taskbar. What is measured is the least height the dialog's layout
+// allows, since that is what cannot be dragged smaller. The audit runs
+// offscreen, where layouts come out higher than on Windows: Frames from
+// Pictures and the Effect Generator measured 942 and 1031 px here when they
+// were 822 and 919 px on the test PC (and did not fit its 816 px), 12 to 15%
+// more. So 690 px on a screen is about 770 px here.
+constexpr int kDialogHeightLimit = 770;
 
 bool interactive(QWidget* w) {
     // Scroll bars and table headers are announced with their view, and tab
@@ -114,8 +120,9 @@ bool closeModal(Audit& a, const QString& context) {
     if (!m) return false;
     auditWindow(m, a, context);
     if (auto* d = qobject_cast<QDialog*>(m)) {
-        // As it opens, and as small as its layout lets it be made.
-        const int needs = std::max({d->height(), d->minimumSizeHint().height(), d->minimumHeight()});
+        // Message boxes are sized by Qt from the screen and their text (offscreen
+        // they come out tall and narrow: About measured 916 px and is about 260 px on the test PC).
+        const int needs = qobject_cast<QMessageBox*>(d) ? 0 : std::max(d->minimumSizeHint().height(), d->minimumHeight());
         const QString name = windowName(d);
         if (needs > kDialogHeightLimit && !a.tallSeen.contains(name)) {
             a.tallSeen.insert(name);

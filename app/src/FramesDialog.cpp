@@ -12,7 +12,7 @@
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
-#include <QFormLayout>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -22,6 +22,8 @@
 #include <QPixmap>
 #include <QPointer>
 #include <QPushButton>
+#include <QScreen>
+#include <QScrollArea>
 #include <QSignalBlocker>
 #include <QSlider>
 #include <QSpinBox>
@@ -30,6 +32,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <iterator>
 #include <map>
 #include <mutex>
 
@@ -66,7 +69,6 @@ constexpr int kCellSmallest = 0, kCellAsDocument = 1, kCellSet = 2;
 FramesDialog::FramesDialog(OpenFn open, AddFn addTo, Target target, QWidget* parent)
     : QDialog(parent), m_open(std::move(open)), m_addTo(std::move(addTo)), m_target(std::move(target)), m_cache(std::make_shared<Cache>()) {
     setWindowTitle(tr("Frames from Pictures"));
-    resize(980, 720);
     auto* root = new QVBoxLayout(this);
     auto* intro = new QLabel(tr("Pictures as the AI model draws them, one figure each on a plain background, become one strip: every "
                                 "picture is cut off its background, all are brought to one size, the feet stand on one line and the head "
@@ -101,7 +103,7 @@ FramesDialog::FramesDialog(OpenFn open, AddFn addTo, Target target, QWidget* par
     auto* right = new QVBoxLayout;
     row->addLayout(right, 1);
     m_preview = new QLabel(this);
-    m_preview->setMinimumSize(360, 300);
+    m_preview->setMinimumSize(360, 220);
     m_preview->setAlignment(Qt::AlignCenter);
     m_preview->setProperty("card", true);
     m_preview->setAccessibleName(tr("Strip preview"));
@@ -134,10 +136,31 @@ FramesDialog::FramesDialog(OpenFn open, AddFn addTo, Target target, QWidget* par
     m_info->setWordWrap(true);
     m_info->setProperty("role", "muted");
     m_info->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    right->addWidget(m_info);
+    m_info->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+    // Four lines and no more: what the cut found can be long, and a text that
+    // grows must not push the buttons off the screen.
+    auto* infoArea = new QScrollArea(this);
+    infoArea->setWidget(m_info);
+    infoArea->setWidgetResizable(true);
+    infoArea->setFrameShape(QFrame::NoFrame);
+    infoArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    infoArea->setFixedHeight(fontMetrics().lineSpacing() * 4 + 6);
+    infoArea->setAccessibleName(tr("What the cut found"));
+    infoArea->setStyleSheet(QStringLiteral("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }"));
+    right->addWidget(infoArea);
 
-    auto* form = new QFormLayout;
-    right->addLayout(form);
+    // Two fields to a row: eleven rows of one field each made the dialog
+    // taller than a laptop screen.
+    auto* grid = new QGridLayout;
+    grid->setColumnStretch(1, 1);
+    grid->setColumnStretch(3, 1);
+    right->addLayout(grid);
+    const auto put = [this, grid](int gridRow, int column, const QString& text, QWidget* field) {
+        auto* label = new QLabel(text, this);
+        label->setBuddy(field);
+        grid->addWidget(label, gridRow, column);
+        grid->addWidget(field, gridRow, column + 1);
+    };
     m_height = new QSpinBox(this);
     m_height->setRange(0, 1024);
     m_height->setValue(64);
@@ -145,7 +168,7 @@ FramesDialog::FramesDialog(OpenFn open, AddFn addTo, Target target, QWidget* par
     m_height->setSpecialValueText(tr("As drawn"));
     m_height->setAccessibleName(tr("Figure height"));
     m_height->setToolTip(tr("How tall the figure is in the strip. Pictures are only reduced, never enlarged."));
-    form->addRow(tr("Figure &height:"), m_height);
+    put(0, 0, tr("Figure &height:"), m_height);
     m_cell = new QComboBox(this);
     m_cell->setAccessibleName(tr("Cell size"));
     m_cell->addItem(tr("The smallest that holds every frame"), kCellSmallest);
@@ -174,12 +197,13 @@ FramesDialog::FramesDialog(OpenFn open, AddFn addTo, Target target, QWidget* par
     cellRow->addWidget(m_cellHeight);
     auto* cellLabel = new QLabel(tr("C&ell:"), this);
     cellLabel->setBuddy(m_cell);
-    form->addRow(cellLabel, cellRow);
+    grid->addWidget(cellLabel, 1, 0);
+    grid->addLayout(cellRow, 1, 1, 1, 3);
     m_anchor = new QComboBox(this);
     m_anchor->setAccessibleName(tr("What stays in place"));
     m_anchor->addItem(tr("The head (a walk, an idle)"), 0);
     m_anchor->addItem(tr("The middle of the figure (a run, which leans)"), 1);
-    form->addRow(tr("&Keep in place:"), m_anchor);
+    put(2, 0, tr("&Keep in place:"), m_anchor);
     m_motion = new QComboBox(this);
     m_motion->setAccessibleName(tr("Motion"));
     m_motion->addItem(tr("Not checked as a motion"), QString());
@@ -188,40 +212,44 @@ FramesDialog::FramesDialog(OpenFn open, AddFn addTo, Target target, QWidget* par
     m_motion->addItem(tr("Sprint"), QStringLiteral("sprint"));
     m_motion->addItem(tr("Idle"), QStringLiteral("idle"));
     m_motion->setToolTip(tr("A walk or a run is checked for legs that do not step."));
-    form->addRow(tr("&Motion:"), m_motion);
+    put(2, 2, tr("&Motion:"), m_motion);
     m_ms = new QSpinBox(this);
     m_ms->setRange(10, 2000);
     m_ms->setValue(100);
     m_ms->setSuffix(tr(" ms"));
     m_ms->setAccessibleName(tr("Frame time"));
-    form->addRow(tr("Frame &time:"), m_ms);
+    put(0, 2, tr("Frame &time:"), m_ms);
     m_key = new QCheckBox(tr("The background is a colour the figure does not use"), this);
     m_key->setToolTip(tr("Cuts the background's colour out everywhere, also between an arm and the body. Leave it off on a black "
                          "background: a black shirt is the same colour as a gap."));
-    form->addRow(QString(), m_key);
+    grid->addWidget(m_key, 4, 0, 1, 2);
     m_shadow = new QCheckBox(tr("Remove a shadow drawn under the figure"), this);
     m_shadow->setToolTip(tr("A shadow drawn onto the background is a darker shade of the background's colour. It is left in "
                             "unless this is ticked; the text above says when one was found."));
-    form->addRow(QString(), m_shadow);
+    grid->addWidget(m_shadow, 4, 2, 1, 2);
     m_tolerance = new QSpinBox(this);
     m_tolerance->setRange(0, 255);
     m_tolerance->setSpecialValueText(tr("Measured"));
     m_tolerance->setAccessibleName(tr("Background tolerance"));
     m_tolerance->setToolTip(tr("How far a colour may be from the background's and still be cut away. Measured keeps outlines that are "
                                "close to the background colour."));
-    form->addRow(tr("T&olerance:"), m_tolerance);
+    put(3, 0, tr("T&olerance:"), m_tolerance);
     m_colors = new QSpinBox(this);
     m_colors->setRange(0, 256);
     m_colors->setSpecialValueText(tr("All colours"));
     m_colors->setAccessibleName(tr("Shared palette size"));
     m_colors->setToolTip(tr("Reduces all frames to one shared palette of this many colours."));
-    form->addRow(tr("&Colours:"), m_colors);
+    put(3, 2, tr("&Colours:"), m_colors);
     m_mirror = new QCheckBox(tr("Flip every frame left to right"), this);
-    form->addRow(QString(), m_mirror);
+    grid->addWidget(m_mirror, 5, 2, 1, 2);
     m_name = new QLineEdit(QStringLiteral("frames"), this);
     m_name->setAccessibleName(tr("Name of the strip"));
     m_name->setMaxLength(64);
-    form->addRow(tr("&Name:"), m_name);
+    put(5, 0, tr("&Name:"), m_name);
+    // Tab follows the rows as they are read.
+    QWidget* const tabStops[] = {m_height, m_ms, m_cell, m_cellWidth, m_cellHeight, m_anchor, m_motion,
+                                 m_tolerance, m_colors, m_key, m_shadow, m_name, m_mirror};
+    for (std::size_t k = 1; k < std::size(tabStops); ++k) setTabOrder(tabStops[k - 1], tabStops[k]);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
     m_openButton = buttons->addButton(tr("Open as Document"), QDialogButtonBox::AcceptRole);
@@ -280,6 +308,11 @@ FramesDialog::FramesDialog(OpenFn open, AddFn addTo, Target target, QWidget* par
     });
     connect(m_backdrop, &QComboBox::currentIndexChanged, this, [this] { drawFrame(); });
     showStrip();
+    // As large as is comfortable, and never larger than the screen it opens on.
+    QSize wanted(1000, 660);
+    if (const QScreen* onScreen = parent ? parent->screen() : QGuiApplication::primaryScreen())
+        wanted = wanted.boundedTo(onScreen->availableGeometry().size() - QSize(32, 64));   // the frame and the title bar
+    resize(wanted);
 }
 
 FramesDialog::~FramesDialog() {
@@ -438,7 +471,9 @@ void FramesDialog::finished() {
     if (m_playing) m_frame = 0;
     showStrip();
     QStringList lines;
-    lines << tr("%n frame(s)", nullptr, static_cast<int>(m_strip.clip.frames.size())) +
+    // Not tr("%n frame(s)"): without a translation file that is shown as written.
+    const int count = static_cast<int>(m_strip.clip.frames.size());
+    lines << (count == 1 ? tr("1 frame") : tr("%1 frames").arg(count)) +
                  tr(" of %1 × %2 px; the feet stand on row %3.").arg(m_strip.cellWidth).arg(m_strip.cellHeight).arg(m_strip.groundRow);
     for (const std::string& note : m_strip.notes) {
         QString text = qs(note);

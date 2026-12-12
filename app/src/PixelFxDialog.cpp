@@ -9,7 +9,8 @@
 #include <QFileDialog>
 #include <QLineEdit>
 #include <QMessageBox>
-#include <QFormLayout>
+#include <QGridLayout>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
@@ -17,6 +18,7 @@
 #include <QPixmap>
 #include <QPushButton>
 #include <QRandomGenerator>
+#include <QScreen>
 #include <QSignalBlocker>
 #include <QSlider>
 #include <QSpinBox>
@@ -26,6 +28,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <iterator>
 
 namespace acestudio::ui {
 
@@ -33,7 +36,6 @@ namespace fx = ::acestudio::pixelfx;
 
 PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_open(std::move(open)) {
     setWindowTitle(tr("Effect Generator"));
-    resize(980, 760);
     auto* root = new QVBoxLayout(this);
     auto* intro = new QLabel(tr("Pixel effects made by code, not by an AI model: particles are moved, snapped to whole pixels, coloured "
                                 "from a six-colour ramp and faded by dropping pixels. The same seed always gives the same animation."),
@@ -76,9 +78,11 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
     auto* right = new QVBoxLayout;
     row->addLayout(right, 1);
     m_preview = new QLabel(this);
-    // Room for a 128 px effect at 3x and a 256 px one at 1x (on the test PC a
-    // 128 px effect showed at 1x in the smaller preview).
-    m_preview->setMinimumSize(400, 400);
+    // At the least a 256 px effect at 1x and a 128 px one at 2x. The dialog
+    // opens as high as the screen lets it (below), which on the test PC gives
+    // a 128 px effect its 3x. A minimum of 400 px, with one option to a row,
+    // made the dialog 919 px high there, on a screen with 816 px.
+    m_preview->setMinimumSize(400, 320);
     m_preview->setAlignment(Qt::AlignCenter);
     m_preview->setProperty("card", true);
     m_preview->setAccessibleName(tr("Effect preview"));
@@ -115,23 +119,32 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
     m_info->setProperty("role", "muted");
     right->addWidget(m_info);
 
-    auto* form = new QFormLayout;
-    right->addLayout(form);
+    // Two options to a row, so that the dialog fits a laptop screen.
+    auto* grid = new QGridLayout;
+    grid->setColumnStretch(1, 1);
+    grid->setColumnStretch(3, 1);
+    right->addLayout(grid);
+    const auto put = [this, grid](int gridRow, int column, const QString& text, QWidget* field) {
+        auto* label = new QLabel(text, this);
+        label->setBuddy(field);
+        grid->addWidget(label, gridRow, column);
+        grid->addWidget(field, gridRow, column + 1);
+    };
     m_size = new QSpinBox(this);
     m_size->setRange(16, 256);
     m_size->setSuffix(tr(" px"));
     m_size->setAccessibleName(tr("Canvas size"));
     m_size->setToolTip(tr("The canvas is square. A bigger canvas has more detail and more particles, not bigger pixels."));
-    form->addRow(tr("&Size:"), m_size);
+    put(0, 0, tr("&Size:"), m_size);
     m_frames = new QSpinBox(this);
     m_frames->setRange(4, 120);
     m_frames->setAccessibleName(tr("Length in frames"));
-    form->addRow(tr("&Frames:"), m_frames);
+    put(0, 2, tr("&Frames:"), m_frames);
     m_fps = new QSpinBox(this);
     m_fps->setRange(4, 60);
     m_fps->setSuffix(tr(" fps"));
     m_fps->setAccessibleName(tr("Frames per second"));
-    form->addRow(tr("Spee&d:"), m_fps);
+    put(1, 0, tr("Spee&d:"), m_fps);
     m_palette = new QComboBox(this);
     m_palette->setAccessibleName(tr("Colours"));
     m_palette->addItem(tr("The effect's own colours"), QString());
@@ -148,24 +161,27 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
         m_palette->addItem(QIcon(swatch), label, qs(name));
     }
     m_palette->setIconSize(QSize(48, 12));
-    form->addRow(tr("&Colours:"), m_palette);
+    put(2, 0, tr("&Colours:"), m_palette);
     m_glow = new QComboBox(this);
     m_glow->setAccessibleName(tr("Glow"));
     m_glow->addItem(tr("Dithered (pixel art: no see-through pixels)"), static_cast<int>(fx::Glow::Dither));
     m_glow->addItem(tr("Soft (see-through, for engines that blend)"), static_cast<int>(fx::Glow::Soft));
     m_glow->addItem(tr("None"), static_cast<int>(fx::Glow::None));
-    form->addRow(tr("&Glow:"), m_glow);
+    put(2, 2, tr("&Glow:"), m_glow);
     m_mirror = new QCheckBox(tr("&Mirror (face left)"), this);
     m_mirror->setToolTip(tr("Effects that travel (fireball, laser beam, stab ...) point right. Tick to flip them."));
-    form->addRow(QString(), m_mirror);
     m_outline = new QCheckBox(tr("Dark &outline"), this);
     m_outline->setToolTip(tr("Draws a dark line around solid shapes so light effects (slash, snow, lightning) read on a light "
                              "background. Single sparks and the glow are left alone. Adds one colour."));
-    form->addRow(QString(), m_outline);
     m_reverse = new QCheckBox(tr("Play bac&kwards"), this);
     m_reverse->setToolTip(tr("Reverses the frames: a burst gathers into a point, smoke is drawn in. A one-shot then starts empty "
                              "and ends on its fullest frame."));
-    form->addRow(QString(), m_reverse);
+    auto* ticks = new QHBoxLayout;
+    ticks->addWidget(m_mirror);
+    ticks->addWidget(m_outline);
+    ticks->addWidget(m_reverse);
+    ticks->addStretch();
+    grid->addLayout(ticks, 4, 0, 1, 4);
     m_layer = new QComboBox(this);
     m_layer->setAccessibleName(tr("Effect drawn on top"));
     m_layer->addItem(tr("Nothing"), QString());
@@ -173,7 +189,7 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
     m_layer->setMaxVisibleItems(18);
     m_layer->setToolTip(tr("Draws a second effect over this one on the same canvas, for example a shockwave over an explosion or a "
                            "hit spark over a slash. It takes this effect's size, length and speed."));
-    form->addRow(tr("On to&p of it:"), m_layer);
+    put(3, 0, tr("On to&p of it:"), m_layer);
     m_angle = new QComboBox(this);
     m_angle->setAccessibleName(tr("Turn"));
     m_angle->addItem(tr("As drawn"), 0);
@@ -182,7 +198,7 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
     m_angle->addItem(tr("Quarter turn left"), 270);
     m_angle->setToolTip(tr("Turns the whole effect in quarter turns, after mirroring. A quarter turn moves pixels without "
                            "changing them, so an effect that points right can point down (quarter turn right) or up (quarter turn left) with the same quality."));
-    form->addRow(tr("&Turn:"), m_angle);
+    put(3, 2, tr("&Turn:"), m_angle);
     auto* seedRow = new QHBoxLayout;
     m_seed = new QSpinBox(this);
     m_seed->setRange(0, 999999);
@@ -194,11 +210,14 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
     seedRow->addWidget(m_seed);
     seedRow->addWidget(shuffle);
     seedRow->addStretch();
-    // A row that holds a layout gets no buddy, and without one Qt shows the
-    // "&" literally ("S&eed:" on the test PC): give the label its buddy.
+    // Without a buddy Qt shows the "&" literally ("S&eed:" on the test PC).
     auto* seedLabel = new QLabel(tr("S&eed:"), this);
     seedLabel->setBuddy(m_seed);
-    form->addRow(seedLabel, seedRow);
+    grid->addWidget(seedLabel, 1, 2);
+    grid->addLayout(seedRow, 1, 3);
+    // Tab follows the rows as they are read.
+    QWidget* const tabStops[] = {m_size, m_frames, m_fps, m_seed, shuffle, m_palette, m_glow, m_layer, m_angle, m_mirror, m_outline, m_reverse};
+    for (std::size_t k = 1; k < std::size(tabStops); ++k) setTabOrder(tabStops[k - 1], tabStops[k]);
 
     auto* buttons = new QDialogButtonBox(this);
     m_openButton = buttons->addButton(tr("Open as Animation"), QDialogButtonBox::AcceptRole);
@@ -239,6 +258,11 @@ PixelFxDialog::PixelFxDialog(OpenFn open, QWidget* parent) : QDialog(parent), m_
     });
     connect(m_backdrop, &QComboBox::currentIndexChanged, this, [this] { drawFrame(); });
     if (first) m_tree->setCurrentItem(first);
+    // As large as is comfortable, and never larger than the screen it opens on.
+    QSize wanted(980, 760);
+    if (const QScreen* onScreen = parent ? parent->screen() : QGuiApplication::primaryScreen())
+        wanted = wanted.boundedTo(onScreen->availableGeometry().size() - QSize(32, 64));   // the frame and the title bar
+    resize(wanted);
 }
 
 QString PixelFxDialog::currentId() const {
