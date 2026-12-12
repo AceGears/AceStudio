@@ -286,6 +286,13 @@ transparent background into animations. AceStudio measures the sprite's silhouet
 
 If the guess is wrong, choose the **Body** yourself.
 
+What it is for: it moves the pixels of the one drawing it is given (parts turn, shift, squash
+and swing). That suits small sprites and motions in which nothing has to be drawn anew: an idle,
+a hop, a hurt, a wing flap. It does not draw new poses. A walk of a detailed character is a set of
+drawn leg poses, and here its legs only shift; the dialog and the command line say so when that
+happens ("does not step"). For such a walk, draw or generate the poses and join them with
+**Frames from pictures** below.
+
 Tick the actions you want: idle, walk, run, sprint, jump, fall, land, three attacks, dodge,
 roll, dash, block, hurt, death, cast, swim, fly, wing flap, climb, sit, sleep, or custom
 (bob, sway, squash, tilt and leg swing). The preview plays the highlighted action.
