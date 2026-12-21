@@ -79,10 +79,14 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
   notes about enclosed background and a drawn shadow went, and so did the shadow), Colours set
   to 3 (the pictures have three colours, so nothing to see), Export Strip and its question before
   replacing files; the exported strip is, pixel for pixel, the one this machine's command line
-  makes from the same pictures and options. Not tried there: Motion's warning (the walk passed),
-  Flip, and anything since `816de90` (the refusal naming the picture, the repeated-picture
-  check). The MCP tools are compiled by CI and not exercised. It has not yet been fed by
-  `ai generate --reference` in one go.
+  makes from the same pictures and options. On 21 December (`ed1ce81`): the refusal names the
+  picture and selects it; with the knight's four generated pictures and Motion set to Walk the
+  dialog shows both findings ("The legs barely move", "The same leg steps"), the second only
+  after scrolling its four lines (checks are listed first from the next build on); the command
+  line there reports the same and passes the walk made with `--mirror-half`. Not tried there:
+  Flip, the repeated-picture message, a walk whose view cannot be told. The MCP tools are
+  compiled by CI and not exercised. Pictures went from `ai generate --reference` into `frames`
+  on the PC on 20 December (docs/research/frames-to-strip-2026-12.md).
 - Dialogs on small screens: the UI audit's limit is calibrated on two dialogs only, and it
   measures the least height, not the height a dialog opens at. The three dialogs that ask for
   more than 690 px (Frames from Pictures, Effect Generator, Tileset Generator) open no larger
@@ -121,7 +125,9 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
   refused the same way: downloaded into `Downloads\AceStudio-nightly\`, size and SHA-256 as the
   release's, AceStudio not running, "access is denied" when run, the file left where it was,
   nothing further tried. Each of the two blocked installers was refused within a minute of its
-  download; on 12 December the same file ran two hours later. The PC is on `816de90`.
+  download; on 12 December the same file ran two hours later. `ed1ce81`, downloaded and run
+  the same way two hours after `629ddbe` was refused, installed. Why one is refused and the
+  next is not is not known. The PC is on `ed1ce81`.
 - Not tried on the PC: the Export "replace?" question, and a sheet that wraps (only through the
   command line there, not through the dialog).
 

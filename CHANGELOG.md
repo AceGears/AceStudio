@@ -42,7 +42,10 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
   as the timeline does.
 - Frames from Pictures names the picture a refusal is about and selects it in the list
   ("scene.png (picture 3): no flat background…"; it said "frame 3", seen on the test PC beside a
-  list of file names). Compiled by CI, not seen.
+  list of file names). Seen on the test PC with nightly `ed1ce81`. The dialog now lists what the
+  check found before its notes: its text has four lines before it scrolls, and "the walk limps"
+  lay below them (compiled by CI, not seen). Counts in three check messages read "2 pairs of
+  frames" and "1 frame", not "2 pair(s)" and "1 frame(s)".
 - **Motion sheet** for reviews (`.claude/skills/animation-quality/scripts/motion_sheet.py`): one
   picture of an animation for a reviewer who cannot play it: the frames enlarged, what changed
   from each frame to the next, and where the feet touch the ground, frame by frame. It is how the

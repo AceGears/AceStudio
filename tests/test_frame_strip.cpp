@@ -926,7 +926,8 @@ TEST_CASE("What a strip's figure is, is taken from all its frames", "[framestrip
         const motion::ClipCheck chk = motion::checkClip(res.value().clip);
         CHECK(chk.sameLegSteps == 1);
         bool said = false;
-        for (const std::string& issue : chk.issues) said = said || issue.find("The same leg steps") != std::string::npos;
+        for (const std::string& issue : chk.issues)
+            said = said || issue.find("The same leg steps in frames half a cycle apart (1 pair of frames)") != std::string::npos;
         CHECK(said);
     }
     SECTION("a head that differs left and right is a side view, where legs are not compared as mirror images") {

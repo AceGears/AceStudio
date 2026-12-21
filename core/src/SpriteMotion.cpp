@@ -1201,7 +1201,8 @@ ClipCheck checkClip(const Clip& clip) {
         for (std::size_t i = 0; i < pairs; ++i)
             r.mirrorFlips += isMirrorFlip(clip.frames[i], clip.frames[(i + 1) % n]) ? 1 : 0;
         if (r.mirrorFlips > 0)
-            r.issues.push_back(std::to_string(r.mirrorFlips) + " frame(s) are a left-right mirror of the frame before; the sprite flips instead of moving.");
+            r.issues.push_back((r.mirrorFlips == 1 ? std::string("1 frame is") : std::to_string(r.mirrorFlips) + " frames are") +
+                               " a left-right mirror of the frame before; the sprite flips instead of moving.");
     }
     // A frame that repeats the one before it: the motion pauses. Separate
     // drawings are meant to be separate poses whatever they show, so there it
@@ -1290,7 +1291,9 @@ ClipCheck checkClip(const Clip& clip) {
         for (const Image& f : clip.frames) rows.push_back(lowest(f)), ground = std::max(ground, rows.back());
         for (int row : rows) r.floatingFrames += row < ground - clip.footStagger ? 1 : 0;
         if (r.floatingFrames > 0)
-            r.issues.push_back("The feet leave the ground in " + std::to_string(r.floatingFrames) + " frame(s); the character will float.");
+            r.issues.push_back("The feet leave the ground in " +
+                               (r.floatingFrames == 1 ? std::string("1 frame") : std::to_string(r.floatingFrames) + " frames") +
+                               "; the character will float.");
     }
     // Walks of two-legged figures (ADR-ANIM-001 and docs/research/
     // walk-animation-failure-2026-11.md): a walk is a set of leg poses.
@@ -1312,8 +1315,9 @@ ClipCheck checkClip(const Clip& clip) {
         if (band.ground >= 0 && clip.frontView && clip.loops) {
             r.sameLegSteps = sameLegSteps(clip, band);
             if (r.sameLegSteps > 0)
-                r.issues.push_back("The same leg steps in frames half a cycle apart (" + std::to_string(r.sameLegSteps) +
-                                   " pair(s)); the walk limps.");
+                r.issues.push_back("The same leg steps in frames half a cycle apart (" +
+                                   (r.sameLegSteps == 1 ? std::string("1 pair") : std::to_string(r.sameLegSteps) + " pairs") +
+                                   " of frames); the walk limps.");
         }
     }
     // A loop seam is a problem when it jumps more than any step inside the clip.

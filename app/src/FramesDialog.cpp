@@ -481,13 +481,15 @@ void FramesDialog::finished() {
     QStringList lines;
     lines << counted(static_cast<qsizetype>(m_strip.clip.frames.size()), tr("1 frame"), tr("%1 frames")) +
                  tr(" of %1 × %2 px; the feet stand on row %3.").arg(m_strip.cellWidth).arg(m_strip.cellHeight).arg(m_strip.groundRow);
+    // What is wrong with the motion first: the text has four lines before it scrolls, and on the
+    // test PC "the walk limps" lay below them, under a note about the background.
+    for (const std::string& issue : outcome->issues) lines << tr("Check: %1").arg(qs(issue));
     for (const std::string& note : m_strip.notes) {
         QString text = qs(note);
         text.replace(QStringLiteral(" (command line: --key)"), tr(" (tick the box below)"));
         text.replace(QStringLiteral(" (command line: --shadow)"), tr(" (tick the box below)"));
         lines << text;
     }
-    for (const std::string& issue : outcome->issues) lines << tr("Check: %1").arg(qs(issue));
     m_info->setText(lines.join(QLatin1Char('\n')));
 }
 
