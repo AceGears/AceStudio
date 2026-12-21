@@ -51,10 +51,16 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
 - On the test PC (12 December 2026, nightlies `32eb484` and `d3100ff`, through this session's
   control of the PC; its owner has not used the dialog): `frames` on the command line, and in
   **Animation › Frames from Pictures…** adding eight pictures, the preview, Cell, Open as
-  Document, Add to “name”, its refusal of a tag that exists, Undo and Redo, and saving. Not tried
-  there: Export Strip, Move Up and Down, Remove, the two cut options, Colours, Motion's warning
-  (the walk passed) and a picture that is refused. The MCP tools are compiled by CI and not
-  exercised. It has not yet been fed by `ai generate --reference` in one go.
+  Document, Add to “name”, its refusal of a tag that exists, Undo and Redo, and saving. On
+  20 December (`816de90`, seven pictures drawn by a script for the purpose): a picture without a
+  flat background refused with the reason, Remove, Move Up and Down, the two cut options (the
+  notes about enclosed background and a drawn shadow went, and so did the shadow), Colours set
+  to 3 (the pictures have three colours, so nothing to see), Export Strip and its question before
+  replacing files; the exported strip is, pixel for pixel, the one this machine's command line
+  makes from the same pictures and options. Not tried there: Motion's warning (the walk passed),
+  Flip, and anything since `816de90` (the refusal naming the picture, the repeated-picture
+  check). The MCP tools are compiled by CI and not exercised. It has not yet been fed by
+  `ai generate --reference` in one go.
 - Dialogs on small screens: the UI audit's limit is calibrated on two dialogs only, and it
   measures the least height, not the height a dialog opens at. The three dialogs that ask for
   more than 690 px (Frames from Pictures, Effect Generator, Tileset Generator) open no larger
@@ -88,7 +94,12 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
   Later that day the owner ran an installer by hand. It was the older file of the same name in
   `Downloads` (`808c32e`, 29 November), not the one in `Downloads\AceStudio-nightly\`. After
   that the `32eb484` installer in that folder started when it was run again, and installed;
-  so did `d3100ff` and `816de90`. What changed on the PC is not known. The PC is on `816de90`.
+  so did `d3100ff` and `816de90`. What changed on the PC is not known.
+  `629ddbe` (20 December: the repeated-picture check, the Tileset Generator's opening size) was
+  refused the same way: downloaded into `Downloads\AceStudio-nightly\`, size and SHA-256 as the
+  release's, AceStudio not running, "access is denied" when run, the file left where it was,
+  nothing further tried. Each of the two blocked installers was refused within a minute of its
+  download; on 12 December the same file ran two hours later. The PC is on `816de90`.
 - Not tried on the PC: the Export "replace?" question, and a sheet that wraps (only through the
   command line there, not through the dialog).
 

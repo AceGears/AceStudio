@@ -22,6 +22,7 @@
 #include <QPixmap>
 #include <QPointer>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QScrollArea>
 #include <QSignalBlocker>
 #include <QSlider>
@@ -459,6 +460,17 @@ void FramesDialog::finished() {
         QString why = qs(outcome->error);
         for (const char* prefix : {"framesToStrip: ", "buildStrip: "})
             if (why.startsWith(QLatin1String(prefix))) why.remove(0, static_cast<int>(qstrlen(prefix)));
+        // The core counts frames; the list shows file names. Name the picture
+        // and select it ("frame 3: no flat background" said little beside a
+        // list of names, on the test PC).
+        static const QRegularExpression frameNumber(QStringLiteral("^frame (\\d+)\\b"));
+        if (const QRegularExpressionMatch found = frameNumber.match(why); found.hasMatch()) {
+            const int at = found.captured(1).toInt() - 1;
+            if (at >= 0 && at < m_list->count()) {
+                why = tr("%1 (picture %2)").arg(m_list->item(at)->text(), QString::number(at + 1)) + why.mid(found.capturedLength());
+                m_list->setCurrentRow(at);
+            }
+        }
         m_info->setText(tr("No strip: %1").arg(why));
         return;
     }

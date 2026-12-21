@@ -15,6 +15,9 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
   counted (`ClipCheck::heldFrames`) and not reported: the 21 px test knight's walk has two, and
   whether that reads as a pause was not judged. The top-part message now counts frames from one,
   as the timeline does.
+- Frames from Pictures names the picture a refusal is about and selects it in the list
+  ("scene.png (picture 3): no flat background…"; it said "frame 3", seen on the test PC beside a
+  list of file names). Compiled by CI, not seen.
 - **Motion sheet** for reviews (`.claude/skills/animation-quality/scripts/motion_sheet.py`): one
   picture of an animation for a reviewer who cannot play it: the frames enlarged, what changed
   from each frame to the next, and where the feet touch the ground, frame by frame. It is how the
