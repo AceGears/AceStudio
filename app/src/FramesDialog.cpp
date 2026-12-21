@@ -103,7 +103,9 @@ FramesDialog::FramesDialog(OpenFn open, AddFn addTo, Target target, QWidget* par
     auto* right = new QVBoxLayout;
     row->addLayout(right, 1);
     m_preview = new QLabel(this);
-    m_preview->setMinimumSize(360, 220);
+    // The least that the options below leave on a 1366 x 768 screen (the UI audit measures it):
+    // a row of options more took 40 px of it. The dialog opens larger where the screen allows.
+    m_preview->setMinimumSize(360, 180);
     m_preview->setAlignment(Qt::AlignCenter);
     m_preview->setProperty("card", true);
     m_preview->setAccessibleName(tr("Strip preview"));
