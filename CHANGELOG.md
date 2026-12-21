@@ -30,8 +30,8 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
   mirrored, the check finds nothing (it reported three pairs of frames with the same leg in
   each), and the feet alternate in the motion sheet; the same for the knight from two pictures.
   What a figure has on one side only changes sides with every step: on the hero, hair spikes
-  and a belt strap (looked at enlarged). In the dialog it is a box to tick (compiled by CI, not
-  seen). The game's sheet
+  and a belt strap (looked at enlarged). In the dialog it is a box to tick (seen on the test PC
+  with nightly `419f8db`). The game's sheet
   was not rebuilt.
 - **Strips of pictures: the walk checks see front views, and say when they cannot check.** What a
   strip's figure is was taken from its first frame alone, and a front view was known only by legs
@@ -63,7 +63,7 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
   ("scene.png (picture 3): no flat background…"; it said "frame 3", seen on the test PC beside a
   list of file names). Seen on the test PC with nightly `ed1ce81`. The dialog now lists what the
   check found before its notes: its text has four lines before it scrolls, and "the walk limps"
-  lay below them (compiled by CI, not seen). Counts in three check messages read "2 pairs of
+  lay below them (seen on the test PC with nightly `419f8db`). Counts in three check messages read "2 pairs of
   frames" and "1 frame", not "2 pair(s)" and "1 frame(s)".
 - **Motion sheet** for reviews (`.claude/skills/animation-quality/scripts/motion_sheet.py`): one
   picture of an animation for a reviewer who cannot play it: the frames enlarged, what changed

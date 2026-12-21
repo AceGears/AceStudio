@@ -48,7 +48,8 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
 - `--mirror-half` mirrors about each frame's anchor, so what the figure has on one side only
   (a sword hand, a parting, a strap) changes sides with every step. It suits front and back
   views; for side views it is meaningless and is not refused. In the dialog it is a box to tick
-  (compiled by CI, not seen).
+  (seen on the test PC with `419f8db`: ticked, the knight's four pictures became eight frames
+  and the two findings went).
 - The head is held steady against the first frame, sideways only and by two pixels at most, and
   only with the head as the anchor: a run (anchored on the figure's middle) is placed as before,
   and in the hero's walk north nothing was moved although its heads differ by up to 21% from the
@@ -57,7 +58,7 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
 - From where a figure is seen is told from its head, on nine strips of two characters (front and
   back 52 to 92% alike left and right, sides 41 to 46%); between 48 and 60% the strip says it
   could not tell. `--view` tells it on the command line, in Lua and in the MCP tool, **Seen from**
-  in the dialog (compiled by CI, not seen).
+  in the dialog (there on the test PC with `419f8db`; choosing from it was not tried).
 - The rim rule takes a drawn light outline on a light background for a blended rim and trims it
   (one or two pixels); `--edge 0` keeps it.
 - The eight walk and run strips made from the generated hero pictures have five repeated
@@ -88,7 +89,9 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
   picture and selects it; with the knight's four generated pictures and Motion set to Walk the
   dialog shows both findings ("The legs barely move", "The same leg steps"), the second only
   after scrolling its four lines (checks are listed first from the next build on); the command
-  line there reports the same and passes the walk made with `--mirror-half`. Not tried there:
+  line there reports the same and passes the walk made with `--mirror-half`. With `419f8db`,
+  later that day: the dialog with its new row fits the screen and lists the findings first.
+  Not tried there:
   Flip, the repeated-picture message, a walk whose view cannot be told. The MCP tools are
   compiled by CI and not exercised. Pictures went from `ai generate --reference` into `frames`
   on the PC on 20 December (docs/research/frames-to-strip-2026-12.md).
@@ -134,8 +137,7 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
   the same way two hours after `629ddbe` was refused, installed; `570773e`, an hour after that,
   was refused (the attempt hung for some minutes first). Three installers in three hours, all
   from this repository's CI and with matching SHA-256: refused, installed, refused. Why is not
-  known; nothing was retried. The PC is on `ed1ce81`, which lacks only the order of the
-  dialog's findings and the plain counts of `570773e`.
+  known; nothing was retried. `419f8db`, an hour later, installed. The PC is on `419f8db`.
 - Not tried on the PC: the Export "replace?" question, and a sheet that wraps (only through the
   command line there, not through the dialog).
 
