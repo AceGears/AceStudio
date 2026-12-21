@@ -5,6 +5,15 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
 ## [0.10.0] — 2026-11-01 — Premium AI game asset studio (unreleased)
 
 ### Added
+- **A walk or run whose view is told is checked as a figure with legs.** A run towards the viewer
+  never shows two feet apart, so its legs went unchecked ("No frame shows two feet apart"; the
+  note now says to tell the view). With `--view front` this project's hero's run south and run
+  north are reported like its walks: the same leg steps in three and in four pairs of frames
+  (looked at in enlarged leg bands for the run south). Made from their first four pictures with
+  `--mirror-half`, they pass. For that the check now compares a mirrored step about the middle
+  of the head, the middle of the figure and between: a run leans, and a strip mirrored about
+  the figure's middle was reported as stepping with one leg. The message names the motion
+  ("the run limps").
 - **The head is held steady in a strip of pictures.** It was placed by the middle of its outline,
   and a redrawn outline changes from picture to picture (a tuft of hair more on one side). Each
   frame is now moved up to two pixels sideways to where its head best matches the first frame's,

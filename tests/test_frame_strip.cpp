@@ -1016,6 +1016,16 @@ TEST_CASE("What a strip's figure is, is taken from all its frames", "[framestrip
         REQUIRE(res);
         CHECK(res.value().clip.body != motion::Body::Biped);
         CHECK(noted(res.value(), "No frame shows two feet"));
+        CHECK(noted(res.value(), "--view"));
+        // Told from where it is seen, it is a figure with legs, and they are checked: a run
+        // towards the viewer never shows two feet apart (the hero's did not, and ran on one leg).
+        o.view = View::Front;
+        auto told = buildStrip({step(0, 3), step(0, 2), step(0, 3), step(0, 2)}, o);
+        REQUIRE(told);
+        CHECK(told.value().clip.body == motion::Body::Biped);
+        CHECK(told.value().clip.frontView);
+        CHECK(motion::checkClip(told.value().clip).sameLegSteps >= 1);
+        CHECK_FALSE(noted(told.value(), "No frame shows two feet"));
     }
 }
 
@@ -1068,6 +1078,33 @@ TEST_CASE("Half a cycle of pictures becomes a whole one, the other half mirrored
         CHECK(last0 - r.anchorColumn > r.anchorColumn - first0);     // the arm on the right
         CHECK(r.anchorColumn - first2 > last2 - r.anchorColumn);     // and on the left
         CHECK(std::abs(first2 - (2 * r.anchorColumn - last0)) <= 1);
+    }
+    SECTION("mirrored about the figure's middle, as a run is held, the steps are still seen to alternate") {
+        // The head is not over the figure's middle, which is what a run leaning into its step
+        // looks like, and the legs overlap. The hero's run south, mirrored, was reported as
+        // stepping with one leg: the check mirrored about the head, the strip about the middle.
+        const auto runner = [](int footUp) {
+            Image img(256, 256);
+            const int u = 12, x = 40, y = 30;
+            img.fillRect({x + 4 * u, y, 4 * u, 7 * u}, kSkin);            // the head, right of the middle
+            img.fillRect({x, y + 7 * u, 8 * u, 4 * u}, kCloth);
+            img.fillRect({x + 2 * u, y + 11 * u, 4 * u, 5 * u}, kLeg);    // the legs, one behind the other
+            img.fillRect({x, y + (15 - footUp) * u, 2 * u, u}, kLeg);     // and one foot out to the left
+            return img;
+        };
+        o.name = "run";
+        o.anchor = Anchor::Centre;
+        o.view = View::Front;
+        auto res = buildStrip({runner(0), runner(1)}, o);
+        REQUIRE(res);
+        const motion::ClipCheck chk = motion::checkClip(res.value().clip);
+        CHECK(res.value().clip.frontView);
+        CHECK(chk.sameLegSteps == 0);
+        // The same pictures twice over are still one leg stepping twice.
+        o.mirrorHalf = false;
+        auto twice = buildStrip({runner(0), runner(1), runner(0), runner(1)}, o);
+        REQUIRE(twice);
+        CHECK(motion::checkClip(twice.value().clip).sameLegSteps == 2);
     }
     SECTION("cut pictures: the mirrored frames carry what the cut found in their pictures") {
         auto res = framesToStrip({pictureOf(step(0, 3)), pictureOf(step(0, 0))}, {}, o);

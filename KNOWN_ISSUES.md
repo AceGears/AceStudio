@@ -40,8 +40,9 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
   reports it since 20 December ("The same leg steps in frames half a cycle apart (3 pairs)");
   until then the strips passed, because a front view was only recognised by legs that touch. The
   pictures were not generated again; `frames --mirror-half` with the first four pictures of each
-  makes cycles that pass, and the game's sheet was not rebuilt with them. The same check cannot
-  judge the hero's run south and north:
+  makes cycles that pass, and the game's sheet was not rebuilt with them. The hero's run south
+  and north have the same fault (three and four pairs of frames) and pass when made from their
+  first four pictures, mirrored. Without `--view front` the check does not judge these two runs:
   no frame of them shows two feet apart, and the strip's notes now say that the legs were not
   checked. Side views are not checked for this at all.
 - `--mirror-half` mirrors about each frame's anchor, so what the figure has on one side only

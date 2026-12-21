@@ -639,12 +639,17 @@ Result<StripResult> buildStrip(const std::vector<Image>& figures, const StripOpt
                : out.headSymmetry >= kFrontSymmetry ? View::Front
                : out.headSymmetry <= kSideSymmetry ? View::Side
                : View::Undecided;
+    // Told from where a walk is seen, it is a figure with legs: a run towards the viewer never
+    // shows two feet apart, and its legs were left unchecked for that.
+    const bool namedSteps = opt.name == "walk" || opt.name == "run" || opt.name == "sprint";
+    if (namedSteps && opt.view != View::Auto) out.clip.body = motion::Body::Biped;
     out.clip.frontView = out.clip.body == motion::Body::Biped && out.view == View::Front;
     out.clip.redrawn = true;   // every frame is a drawing of its own
     // A walk whose legs cannot be checked says so, instead of passing.
-    if (opt.name == "walk" || opt.name == "run" || opt.name == "sprint") {
+    if (namedSteps) {
         if (out.clip.body != motion::Body::Biped)
-            out.notes.push_back("No frame shows two feet apart, so the legs were not checked as a " + opt.name + "'s.");
+            out.notes.push_back("No frame shows two feet apart, so the legs were not checked as a " + opt.name +
+                                "'s. Say from where the figure is seen to have them checked (command line: --view front or --view side).");
         else if (out.view == View::Undecided)
             out.notes.push_back("Whether the figure is seen from the front or from the side could not be told (its head is " +
                                 std::to_string(static_cast<int>(std::lround(out.headSymmetry * 100))) +

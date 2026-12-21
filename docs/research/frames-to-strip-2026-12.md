@@ -137,6 +137,24 @@ motion sheet, and frame-to-frame change the same in both halves (walk north: 33,
 33, 32, 9, 12%). What is on one side only changes sides with every step (the hero's hair spikes
 and belt strap, looked at enlarged). The pictures were not generated again.
 
+## Runs towards the viewer (2026-12-21)
+
+The hero's run south and north show no frame with two feet apart, so the strip called them "not
+a body with two legs" and no leg was checked; the view was undecided as well (52 and 59%). A
+told view now makes a walk's or run's figure one with legs. With `--view front`: the same leg
+steps in three pairs of frames (run south) and four (run north). Looked at for the run south in
+enlarged leg bands: frames half a cycle apart show the same leg forward. Leg-band overlap of frames half a cycle apart,
+run south: as they are 0.72, 0.83, 0.72; mirrored 0.41, 0.45, 0.47.
+
+Made from the first four pictures with `--mirror-half` both pass, once the check compared the
+mirrored step about the right line. It mirrored about the middle of the head; a run is held by
+the middle of the figure and leans, so its mirrored half was reported as one leg stepping (one
+pair, run south). The check now takes the best overlap over the head's middle, the figure's
+middle and the lines between, two pixels to either side. The walks' findings stay as they were
+(three pairs each as generated, none mirrored).
+
+So all four of the hero's front and back cycles were generated with one leg forward throughout.
+
 ## A steady head (2026-12-21)
 
 The head was placed by the middle of what the top 42% of the figure holds. That is the middle of

@@ -1111,14 +1111,24 @@ int sameLegSteps(const Clip& clip, const LegBand& band) {
             }
         return uni ? static_cast<double>(inter) / static_cast<double>(uni) : 1.0;
     };
+    // The best overlap with `b` mirrored, over the lines it may be mirrored about: the middle of
+    // its head, the middle of the whole figure (a run leans, and its head is not over its feet),
+    // and what lies between them, two pixels to either side.
+    auto mirrored = [&](const Image& a, const Image& b) {
+        const IntRect r = b.opaqueBounds();
+        const int head = axis2(b), middle = 2 * r.x + r.w - 1;
+        double best = 0;
+        for (int line = std::min(head, middle) - 4; line <= std::max(head, middle) + 4; ++line) best = std::max(best, overlap(a, b, line));
+        return best;
+    };
     int count = 0;
     for (std::size_t i = 0; i < n / 2; ++i) {
         const Image& a = clip.frames[i];
         const Image& b = clip.frames[i + n / 2];
         if (a.width() != w || b.width() != w || a.opaqueBounds().empty() || b.opaqueBounds().empty()) return 0;
         // A step: the legs are not their own mirror image.
-        if (overlap(a, a, axis2(a)) > 0.88) continue;
-        if (overlap(a, b, -1) > overlap(a, b, axis2(b)) + 0.05) ++count;
+        if (mirrored(a, a) > 0.88) continue;
+        if (overlap(a, b, -1) > mirrored(a, b) + 0.05) ++count;
     }
     return count;
 }
@@ -1317,7 +1327,7 @@ ClipCheck checkClip(const Clip& clip) {
             if (r.sameLegSteps > 0)
                 r.issues.push_back("The same leg steps in frames half a cycle apart (" +
                                    (r.sameLegSteps == 1 ? std::string("1 pair") : std::to_string(r.sameLegSteps) + " pairs") +
-                                   " of frames); the walk limps.");
+                                   " of frames); the " + clip.name + " limps.");
         }
     }
     // A loop seam is a problem when it jumps more than any step inside the clip.
