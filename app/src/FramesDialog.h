@@ -104,6 +104,8 @@ private:
     QCheckBox* m_key = nullptr;
     QCheckBox* m_shadow = nullptr;
     QCheckBox* m_mirror = nullptr;
+    QComboBox* m_view = nullptr;         // from where the figure is seen
+    QCheckBox* m_mirrorHalf = nullptr;   // the pictures are one step: the other is their mirror image
     QLineEdit* m_name = nullptr;
     QPushButton* m_openButton = nullptr;
     QPushButton* m_addToButton = nullptr;

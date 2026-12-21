@@ -1159,6 +1159,7 @@ void bind(sol::state_view lua, Runtime& rt) {
             o.margin = t["margin"].get_or(1);
             o.fitEach = t["fit_each"].get_or(false);
             o.mirrorHalf = t["mirror_half"].get_or(false);
+            o.steadyHead = t["steady"].get_or(true);
             o.scaleFrom = t["scale_from"].get_or(0) - 1;      // pictures count from 1; none = the median height
             o.frameMs = t["ms"].get_or(100);
             o.loops = t["loop"].get_or(true);
@@ -1206,6 +1207,7 @@ void bind(sol::state_view lua, Runtime& rt) {
             s["enclosed_pixels"] = f.enclosedPixels;
             s["shadow_pixels"] = f.shadowPixels;
             s["touches_edge"] = f.touchesEdge;
+            s["steadied"] = f.steadied;
             if (f.mirrorOf >= 0) s["mirror_of"] = f.mirrorOf + 1;   // the frame it is the mirror image of, from 1 as Lua counts
             sources[i + 1] = s;
         }

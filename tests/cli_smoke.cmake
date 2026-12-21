@@ -744,8 +744,10 @@ run(1 frames --out "${WORKDIR}/strip2")                                         
 run(1 frames "${G}/f1.png" "${G}/f2.png")                                                          # neither --out nor --project
 run(1 frames "${G}/f1.png" "${G}/f2.png" --out "${WORKDIR}/strip2" --anchor nose)
 run(1 frames "${G}/f1.png" "${G}/f2.png" --out "${WORKDIR}/strip2" --view above)
+run(0 frames "${G}/f1.png" "${G}/f2.png" --out "${WORKDIR}/strip_unsteadied" --height 48 --no-steady)
 run(0 --json frames "${G}/f1.png" "${G}/f2.png" --out "${WORKDIR}/strip_half" --height 48 --mirror-half)
 string(JSON fr_half GET "${LAST_OUT}" frames)
+string(JSON fr_steadied GET "${LAST_OUT}" sources 1 steadied)   # every frame says how far it was moved to hold the head
 string(JSON fr_half_of GET "${LAST_OUT}" sources 2 mirrorOf)
 string(JSON fr_half_file GET "${LAST_OUT}" sources 2 file)
 if(NOT fr_half EQUAL 4 OR NOT fr_half_of EQUAL 0 OR NOT fr_half_file MATCHES "f1.png")

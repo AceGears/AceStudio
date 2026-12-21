@@ -521,6 +521,55 @@ TEST_CASE("Frames drawn at different places come out at one size on one ground l
 
 // The generated hero's walk: the head must not jump when a leg or an arm
 // reaches out. A run leans, so there the whole figure is centred instead.
+// Measured on the hero's eight strips (2026-12-21): the head was placed by the
+// middle of its outline, and a redrawn outline is not the same from picture to
+// picture (a spike of hair more on one side). In the walk south the head sat one
+// pixel aside in three of seven frames (26% of it differed from the first
+// frame's; 4% one pixel over).
+TEST_CASE("The head is held steady by what it shows, not by its outline alone", "[framestrip][strip]") {
+    const Rgba8 hair{70, 40, 20, 255};
+    const auto spiky = [&](int spikeLeft) {       // the figure, with a tuft of hair that many pixels out to the left
+        Image img = figure(96, 96, 30, 10, 3);
+        img.fillRect({36, 10, 12, 6}, hair);     // hair across the top of the head, so that the head is no plain block
+        if (spikeLeft > 0) img.fillRect({36 - spikeLeft, 12, spikeLeft, 2}, hair);
+        return img;
+    };
+    StripOptions o;
+    SECTION("a tuft that sticks out in one frame does not push the head aside") {
+        auto res = buildStrip({spiky(0), spiky(2), spiky(0), spiky(4)}, o);
+        REQUIRE(res);
+        const StripResult& r = res.value();
+        const auto face0 = columnsOf(r.clip.frames[0], kSkin);
+        for (std::size_t i = 1; i < 4; ++i) {
+            CAPTURE(i);
+            CHECK(columnsOf(r.clip.frames[i], kSkin) == face0);
+        }
+        CHECK(r.frames[1].steadied == -1);    // moved one pixel to the left of where the outline's middle put it
+        CHECK(r.frames[2].steadied == 0);
+        CHECK(r.frames[3].steadied == -2);
+    }
+    SECTION("turned off, the outline's middle decides") {
+        o.steadyHead = false;
+        auto res = buildStrip({spiky(0), spiky(2)}, o);
+        REQUIRE(res);
+        CHECK(columnsOf(res.value().clip.frames[1], kSkin).first == columnsOf(res.value().clip.frames[0], kSkin).first + 1);
+        CHECK(res.value().frames[1].steadied == 0);
+    }
+    SECTION("a run, held by the middle of the figure, is left as placed") {
+        o.anchor = Anchor::Centre;
+        auto res = buildStrip({spiky(0), spiky(2)}, o);
+        REQUIRE(res);
+        CHECK(res.value().frames[1].steadied == 0);
+    }
+    SECTION("a head that looks different in every frame is left where its outline puts it") {
+        Image other = spiky(2);
+        other.fillRect({36, 16, 12, 15}, Rgba8{20, 200, 220, 255});     // another face altogether
+        auto res = buildStrip({spiky(0), other}, o);
+        REQUIRE(res);
+        CHECK(res.value().frames[1].steadied == 0);
+    }
+}
+
 TEST_CASE("The head stays in one column when an arm reaches out", "[framestrip][strip]") {
     // Frame 2 reaches 48 px further to the right: 144 wide instead of 96.
     const std::vector<Image> frames{figure(256, 256, 40, 30, 12), figure(256, 256, 40, 30, 12, 4)};

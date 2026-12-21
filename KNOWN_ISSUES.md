@@ -46,18 +46,22 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
   checked. Side views are not checked for this at all.
 - `--mirror-half` mirrors about each frame's anchor, so what the figure has on one side only
   (a sword hand, a parting, a strap) changes sides with every step. It suits front and back
-  views; for side views it is meaningless and is not refused. The dialog has no such choice.
-- Frames are placed on whole pixels: a head an even number of pixels wide in one frame and an odd
-  number in the next sits half a pixel apart, which shows as one pixel of sideways jitter (seen
-  in the change maps of the hero's walk south, frames 1 to 2). Not measured further.
+  views; for side views it is meaningless and is not refused. In the dialog it is a box to tick
+  (compiled by CI, not seen).
+- The head is held steady against the first frame, sideways only and by two pixels at most, and
+  only with the head as the anchor: a run (anchored on the figure's middle) is placed as before,
+  and in the hero's walk north nothing was moved although its heads differ by up to 21% from the
+  first frame's. Measured on the hero's four walks only. `--no-steady` (`steady = false` in Lua)
+  turns it off; the dialog and the MCP tool have no switch for it.
 - From where a figure is seen is told from its head, on nine strips of two characters (front and
   back 52 to 92% alike left and right, sides 41 to 46%); between 48 and 60% the strip says it
-  could not tell. `--view` tells it on the command line, in Lua and in the MCP tool; the dialog
-  has no such choice.
+  could not tell. `--view` tells it on the command line, in Lua and in the MCP tool, **Seen from**
+  in the dialog (compiled by CI, not seen).
 - The rim rule takes a drawn light outline on a light background for a blended rim and trims it
   (one or two pixels); `--edge 0` keeps it.
-- The eight walk and run strips made from the generated hero pictures have four repeated
-  pictures (walk east frame 6, walk north frame 7, run north frames 3 and 8): an in-between
+- The eight walk and run strips made from the generated hero pictures have five repeated
+  pictures (walk east frames 3 and 6, walk north frame 7, run north frames 3 and 8; walk east's
+  frame 3 showed only once the head was held steady): an in-between
   picture came out the same as the key pose before or after it. The check reports them; the pictures have to be
   generated again or left out, which was not done. The steps of those strips are also uneven
   (walk south changes 36, 13, 12, 32, 34, 16, 11 and 15% of the figure from frame to frame);

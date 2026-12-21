@@ -137,6 +137,27 @@ motion sheet, and frame-to-frame change the same in both halves (walk north: 33,
 33, 32, 9, 12%). What is on one side only changes sides with every step (the hero's hair spikes
 and belt strap, looked at enlarged). The pictures were not generated again.
 
+## A steady head (2026-12-21)
+
+The head was placed by the middle of what the top 42% of the figure holds. That is the middle of
+an outline, and the model draws the outline anew each time. Compared with the first frame's head
+(pixels there in one and not the other, or more than 64 apart in colour, of those either has):
+
+| Strip | Share of the head that differs from frame 1's, frames 2 to 8 | The same, each frame moved to its best place within two pixels |
+|---|---|---|
+| walk south | 26, 11, 25, 3, 27, 8, 3% | 4, 11, 5, 3, 4, 8, 3% (three frames moved one pixel) |
+| walk west | 21, 9, 36, 27, 16, 32, 33% | 5, 9, 22, 19, 11, 18, 8% (six frames moved one pixel) |
+| walk east | 24, 27, 25, 6, 8, 21, 11% | 24, 20, 25, 6, 8, 6, 11% (two frames) |
+| walk north | 19, 18, 21, 4, 17, 17, 3% | unchanged: no place within two pixels is a clear gain |
+
+`buildStrip` now does this (a move is made when it leaves a quarter fewer differing pixels and
+three points of the head fewer). The walk south's frame-to-frame change evened out, from 15, 36,
+13, 12, 32, 34, 16, 11% to 15, 19, 16, 18, 23, 24, 13, 11%. In the walk east frame 3 turned out
+to repeat frame 2 (2% changed, where the offset had made it 27%): a fifth repeated picture.
+Runs are anchored on the figure's middle and are not touched: their heads lean and differ by
+half from the first frame's whatever the place. Not looked at playing; the numbers and the
+change maps are what was seen.
+
 ## Repeated pictures
 
 Looking at the eight strips in a motion sheet (the review skill's `motion_sheet.py`: the frames,

@@ -512,6 +512,56 @@ Result<StripResult> buildStrip(const std::vector<Image>& figures, const StripOpt
         scaled.push_back(std::move(fig));
     }
 
+    // Hold the head steady by what it shows. The middle of its outline is where the head is only
+    // as long as the outline is the same in every frame, and a redrawn one is not.
+    if (opt.anchor == Anchor::Head && opt.steadyHead && n >= 2) {
+        const Image& ref = scaled.front();
+        const int rows = std::max(1, ref.height() * 42 / 100);
+        constexpr int kFar = 1 << 14;   // keeps the divisions below on one side of zero
+        const int refLeft = (kFar - anchor2.front() + 1) / 2;
+        for (int i = 1; i < n; ++i) {
+            const Image& fig = scaled[static_cast<std::size_t>(i)];
+            const int left = (kFar - anchor2[static_cast<std::size_t>(i)] + 1) / 2;
+            // The share of the head (of the pixels either frame has there) that differs with the
+            // frame moved dx to the right; up to two rows of bob are allowed for, and not applied.
+            const auto differing = [&](int dx) {
+                double least = 1.0;
+                for (int dy = -2; dy <= 2; ++dy) {
+                    long covered = 0, changed = 0;
+                    for (int y = 0; y < rows; ++y)
+                        for (int x = -2; x < ref.width() + 2; ++x) {
+                            const int fx = x + refLeft - left - dx, fy = y + (fig.height() - ref.height()) + dy;
+                            const bool inRef = x >= 0 && x < ref.width();
+                            const bool inFig = fx >= 0 && fx < fig.width() && fy >= 0 && fy < fig.height();
+                            const Rgba8 p = inRef ? ref.pixel(x, y) : Rgba8::transparent();
+                            const Rgba8 q = inFig ? fig.pixel(fx, fy) : Rgba8::transparent();
+                            if (p.a == 0 && q.a == 0) continue;
+                            ++covered;
+                            if ((p.a == 0) != (q.a == 0) || std::abs(int{p.r} - int{q.r}) > 64 || std::abs(int{p.g} - int{q.g}) > 64 ||
+                                std::abs(int{p.b} - int{q.b}) > 64)
+                                ++changed;
+                        }
+                    if (covered > 0) least = std::min(least, static_cast<double>(changed) / static_cast<double>(covered));
+                }
+                return least;
+            };
+            const double asPlaced = differing(0);
+            int best = 0;
+            double bestShare = asPlaced;
+            for (const int dx : {-1, 1, -2, 2}) {
+                const double share = differing(dx);
+                if (share < bestShare) {
+                    bestShare = share;
+                    best = dx;
+                }
+            }
+            if (best != 0 && bestShare <= asPlaced * 0.75 && asPlaced - bestShare >= 0.03) {
+                anchor2[static_cast<std::size_t>(i)] -= 2 * best;
+                out.frames[static_cast<std::size_t>(i)].steadied = best;
+            }
+        }
+    }
+
     if (opt.colors > 0) {
         // One palette from all frames together, so a colour is the same colour in every frame.
         // The frames in a square grid: side by side, hundreds of them are wider than an image may be.
@@ -536,6 +586,7 @@ Result<StripResult> buildStrip(const std::vector<Image>& figures, const StripOpt
             anchor2.push_back(2 * scaled[at].width() - anchor2[at]);
             StripFrame info = out.frames[at];
             info.mirrorOf = i;
+            info.steadied = -info.steadied;
             out.frames.push_back(info);
         }
         n *= 2;
@@ -725,6 +776,7 @@ Result<StripFiles> writeStrip(const StripResult& strip, const std::filesystem::p
         const std::size_t from = f.mirrorOf >= 0 ? static_cast<std::size_t>(f.mirrorOf) : i;
         list.push_back({{"file", from < sources.size() ? json(sources[from]) : json(nullptr)},
                         {"mirrorOf", f.mirrorOf >= 0 ? json(f.mirrorOf) : json(nullptr)},
+                        {"steadied", f.steadied},
                         {"bounds", {f.source.x, f.source.y, f.source.w, f.source.h}},
                         {"scale", f.scale},
                         {"width", f.width},

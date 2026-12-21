@@ -133,6 +133,13 @@ struct StripOptions {
     int cellWidth = 0, cellHeight = 0;
     int margin = 1;
     bool mirror = false;               // flip every frame left to right
+    // With the head as the anchor: each frame is moved up to two pixels
+    // sideways to where its head best matches the first frame's, when that
+    // is a clear gain (a quarter fewer differing pixels, and three points of
+    // the head). A redrawn outline differs from picture to picture, and its
+    // middle with it: on the hero's walk south the head sat one pixel aside
+    // in three of seven frames.
+    bool steadyHead = true;
     // The frames are half a cycle: the other half is added as their mirror
     // images about the anchor, in the same order. For a walk or run seen from
     // the front or the back, whose second step mirrors the first; an image
@@ -170,6 +177,9 @@ struct StripFrame {
     // The frame (from 0) that this one is the mirror image of (StripOptions::
     // mirrorHalf); -1 = a picture of its own.
     int mirrorOf = -1;
+    // Pixels the frame was moved to the right (negative: to the left) to hold
+    // its head where the first frame's is (StripOptions::steadyHead).
+    int steadied = 0;
 };
 
 struct StripResult {

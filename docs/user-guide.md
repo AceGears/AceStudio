@@ -355,9 +355,10 @@ A walk seen from the front or the back has two steps that mirror each other. Ima
 left and right, and draw the same leg forward in both; the check says "The same leg steps in
 frames half a cycle apart; the walk limps". For that it has to know the view: it tells it from the
 head (alike left and right: the front or the back), and when it cannot, the strip's notes say so
-and ask for `--view front` or `--view side`. The dialog has no such choice yet.
+and ask for `--view front` or `--view side` (**Seen from** in the dialog).
 
-The remedy for such a walk: give `frames` only the pictures of one step and add `--mirror-half`.
+The remedy for such a walk: give `frames` only the pictures of one step and add `--mirror-half`
+(in the dialog, tick **The pictures are one step: add the other as their mirror image**).
 The other step is then the mirror image of the first, so the legs alternate. What the character
 has on one side only (a sword hand, a parting) changes sides with every step.
 

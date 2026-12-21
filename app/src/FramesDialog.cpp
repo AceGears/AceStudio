@@ -246,9 +246,23 @@ FramesDialog::FramesDialog(OpenFn open, AddFn addTo, Target target, QWidget* par
     m_name->setAccessibleName(tr("Name of the strip"));
     m_name->setMaxLength(64);
     put(5, 0, tr("&Name:"), m_name);
+    // A walk seen from the front or the back: its two steps mirror each other, which is how
+    // the check finds the same leg drawn forward twice, and how the other step can be made.
+    m_view = new QComboBox(this);
+    m_view->addItem(tr("Found from the head"), static_cast<int>(fr::View::Auto));
+    m_view->addItem(tr("The front or the back"), static_cast<int>(fr::View::Front));
+    m_view->addItem(tr("The side"), static_cast<int>(fr::View::Side));
+    m_view->setToolTip(tr("From where the figure is seen. It decides how a walk's legs are checked: seen from the front or the "
+                          "back, the two steps mirror each other. Choose it when the text above says it could not be told."));
+    put(6, 0, tr("&Seen from:"), m_view);
+    m_mirrorHalf = new QCheckBox(tr("The pictures are one step: add the other as their mirror image"), this);
+    m_mirrorHalf->setToolTip(tr("For a walk towards or away from the viewer. Image models draw the same leg forward in both steps; "
+                                "add the pictures of one step only and tick this. What the character has on one side only "
+                                "changes sides with every step."));
+    grid->addWidget(m_mirrorHalf, 6, 2, 1, 2);
     // Tab follows the rows as they are read.
     QWidget* const tabStops[] = {m_height, m_ms, m_cell, m_cellWidth, m_cellHeight, m_anchor, m_motion,
-                                 m_tolerance, m_colors, m_key, m_shadow, m_name, m_mirror};
+                                 m_tolerance, m_colors, m_key, m_shadow, m_name, m_mirror, m_view, m_mirrorHalf};
     for (std::size_t k = 1; k < std::size(tabStops); ++k) setTabOrder(tabStops[k - 1], tabStops[k]);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
@@ -299,6 +313,8 @@ FramesDialog::FramesDialog(OpenFn open, AddFn addTo, Target target, QWidget* par
     connect(m_tolerance, &QSpinBox::valueChanged, this, later);
     connect(m_colors, &QSpinBox::valueChanged, this, later);
     connect(m_mirror, &QCheckBox::toggled, this, later);
+    connect(m_view, &QComboBox::currentIndexChanged, this, later);
+    connect(m_mirrorHalf, &QCheckBox::toggled, this, later);
     connect(m_playButton, &QPushButton::clicked, this, [this] { setPlaying(!m_playing); });
     connect(m_scrub, &QSlider::valueChanged, this, [this](int value) {
         if (value == m_frame) return;   // set by the preview itself
@@ -394,6 +410,8 @@ void FramesDialog::start() {
     strip.anchor = m_anchor->currentData().toInt() == 1 ? fr::Anchor::Centre : fr::Anchor::Head;
     strip.frameMs = m_ms->value();
     strip.mirror = m_mirror->isChecked();
+    strip.view = static_cast<fr::View>(m_view->currentData().toInt());
+    strip.mirrorHalf = m_mirrorHalf->isChecked();
     strip.colors = m_colors->value() == 1 ? 2 : m_colors->value();   // a palette holds two colours or more
     const QString motion = m_motion->currentData().toString();
     strip.name = motion.isEmpty() ? std::string("frames") : motion.toStdString();
@@ -488,6 +506,7 @@ void FramesDialog::finished() {
         QString text = qs(note);
         text.replace(QStringLiteral(" (command line: --key)"), tr(" (tick the box below)"));
         text.replace(QStringLiteral(" (command line: --shadow)"), tr(" (tick the box below)"));
+        text.replace(QStringLiteral(" (command line: --view front or --view side)"), tr(" (under Seen from, below)"));
         lines << text;
     }
     m_info->setText(lines.join(QLatin1Char('\n')));

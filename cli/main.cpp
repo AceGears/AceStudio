@@ -86,7 +86,7 @@ const char* kUsageText =
     "  frames <picture1.png> [<picture2.png> ...] --out <folder> [--name frames] [--action walk|run|idle|...]\n"
     "         [--height H] [--cell WxH] [--margin 1] [--anchor head|centre] [--scale-from N | --fit-each]\n"
     "         [--ms 100] [--no-loop] [--mirror] [--colors N] [--tolerance N] [--key] [--shadow] [--edge N]\n"
-    "         [--largest] [--view front|side] [--mirror-half]\n"
+    "         [--largest] [--view front|side] [--mirror-half] [--no-steady]\n"
     "         [--project <file.acestudio> [--tag NAME] [--append]]\n"
     "                                  Generated pictures (one figure each, flat background) to a strip, without AI:\n"
     "                                  each is cut off its background, all are brought to one scale (the figure\n"
@@ -96,7 +96,9 @@ const char* kUsageText =
     "                                  the figure is seen (front also means the back), when the strip says it could\n"
     "                                  not tell; it decides how a walk's two steps are compared. --mirror-half: the\n"
     "                                  pictures are half a cycle and the other half is their mirror image (a walk\n"
-    "                                  towards or away from the viewer: one step drawn, the other mirrored). --key: the\n"
+    "                                  towards or away from the viewer: one step drawn, the other mirrored).\n"
+    "                                  --no-steady: place the head by the middle of its outline alone (otherwise each\n"
+    "                                  frame is moved up to 2 px to where its head matches the first frame's). --key: the\n"
     "                                  background is a colour the figure does not contain (cut it out everywhere).\n"
     "                                  --project: the strip as frames of a project under a tag (--append adds it to\n"
     "                                  an existing project with the same --cell), ready for export --engines;\n"
@@ -223,7 +225,7 @@ std::optional<Args> parseArgs(int argc, char** argv, std::string& err) {
                  s == "--no-outline" || s == "--no-merge" || s == "--square" || s == "--keep-empty" || s == "--no-bob" ||
                  s == "--remove" || s == "--dry-run" || s == "--global" || s == "--lighting" || s == "--collision" || s == "--show-grid" ||
                  s == "--perspective" || s == "--travel" || s == "--no-loop" || s == "--bake" || s == "--absolute-arms" || s == "--no-mirror" || s == "--mirror" || s == "--outline" || s == "--reverse" || s == "--loop-back" || s == "--closed" ||
-                 s == "--smooth" || s == "--key" || s == "--largest" || s == "--fit-each" || s == "--append" || s == "--shadow" || s == "--mirror-half")
+                 s == "--smooth" || s == "--key" || s == "--largest" || s == "--fit-each" || s == "--append" || s == "--shadow" || s == "--mirror-half" || s == "--no-steady")
             a.flags.insert(s.substr(2));
         else if (s == "-h" || s == "--help") { a.positional = {"help"}; return a; }
         else if (s.rfind("--", 0) == 0) {

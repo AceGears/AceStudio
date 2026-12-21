@@ -39,7 +39,7 @@ json colourOrNull(Rgba8 c, bool none) { return none ? json(nullptr) : json(c.toH
 } // namespace
 
 // frames <picture1.png> [<picture2.png> ...] --out <folder> [--name frames] [--action walk] [--height H]
-//        [--cell WxH] [--margin 1] [--anchor head|centre] [--view front|side] [--mirror-half] [--scale-from N | --fit-each] [--ms 100] [--no-loop]
+//        [--cell WxH] [--margin 1] [--anchor head|centre] [--view front|side] [--mirror-half] [--no-steady] [--scale-from N | --fit-each] [--ms 100] [--no-loop]
 //        [--mirror] [--colors N] [--tolerance N] [--key] [--shadow] [--edge N] [--largest]
 //        [--project <file.acestudio> [--tag NAME] [--append]]
 int cmdFrames(const Args& a, Output& out) {
@@ -88,6 +88,7 @@ int cmdFrames(const Args& a, Output& out) {
     }
     strip.fitEach = a.flags.count("fit-each") > 0;
     strip.mirrorHalf = a.flags.count("mirror-half") > 0;
+    strip.steadyHead = a.flags.count("no-steady") == 0;
     if (auto from = a.opt("scale-from")) {
         const auto v = parseInt(*from);
         if (!v || *v < 1) return out.fail(kUsage, "frames: --scale-from expects a picture number, from 1");
