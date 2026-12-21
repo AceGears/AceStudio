@@ -126,8 +126,11 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
   release's, AceStudio not running, "access is denied" when run, the file left where it was,
   nothing further tried. Each of the two blocked installers was refused within a minute of its
   download; on 12 December the same file ran two hours later. `ed1ce81`, downloaded and run
-  the same way two hours after `629ddbe` was refused, installed. Why one is refused and the
-  next is not is not known. The PC is on `ed1ce81`.
+  the same way two hours after `629ddbe` was refused, installed; `570773e`, an hour after that,
+  was refused (the attempt hung for some minutes first). Three installers in three hours, all
+  from this repository's CI and with matching SHA-256: refused, installed, refused. Why is not
+  known; nothing was retried. The PC is on `ed1ce81`, which lacks only the order of the
+  dialog's findings and the plain counts of `570773e`.
 - Not tried on the PC: the Export "replace?" question, and a sheet that wraps (only through the
   command line there, not through the dialog).
 
