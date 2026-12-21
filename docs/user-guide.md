@@ -351,6 +351,12 @@ With `--action walk` (or run, sprint, idle) the strip is checked as that motion;
 action, a picture that hardly differs from the one before it is reported ("Frame 6 hardly differs
 from frame 5; the motion pauses there"): generate that picture again or leave it out.
 
+A walk seen from the front or the back has two steps that mirror each other. Image models mix up
+left and right, and draw the same leg forward in both; the check says "The same leg steps in
+frames half a cycle apart; the walk limps". For that it has to know the view: it tells it from the
+head (alike left and right: the front or the back), and when it cannot, the strip's notes say so
+and ask for `--view front` or `--view side`. The dialog has no such choice yet.
+
 With `--cell 80x84` every strip of a character has the same cell and the same pivot. Such strips
 go into one project, a tag each, and from there into a sheet with Godot and Unity files:
 

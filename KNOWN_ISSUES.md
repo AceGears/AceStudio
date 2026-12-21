@@ -17,8 +17,9 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
 
 ## Generated pictures to a strip (`frames`, `cutout`; added 2026-12-11)
 
-- Measured on pictures with black and grey backgrounds only (198 pictures, one game project,
-  one hero). White and key-colour backgrounds were not tried.
+- Measured on 198 pictures with black and grey backgrounds (one game project, one hero), and on
+  seven with white and magenta backgrounds (one knight, generated on the test PC on 20 December).
+  The model's "magenta" came out as a dark pink (#C7047E).
 - A gap and a drawn part of the background's colour look the same. Patches of that colour inside
   the subject are left in and reported; `--key` cuts them out. On black, `--key` would also cut
   out a black shirt.
@@ -34,6 +35,19 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
   without an outline on a grey background fits the same description (one such mistake and one
   scene among 17 pictures flagged). On dark backgrounds shadows are not looked for.
 - A background with a gradient or a vignette is refused or cut badly: use `ai remove-bg`.
+- The hero's walk south and walk north limp: of their eight pictures, six show the same leg
+  forward and one the other (frames half a cycle apart should mirror each other). The check
+  reports it since 20 December ("The same leg steps in frames half a cycle apart (3 pairs)");
+  until then the strips passed, because a front view was only recognised by legs that touch. The
+  pictures were not generated again. The same check cannot judge the hero's run south and north:
+  no frame of them shows two feet apart, and the strip's notes now say that the legs were not
+  checked. Side views are not checked for this at all.
+- From where a figure is seen is told from its head, on nine strips of two characters (front and
+  back 52 to 92% alike left and right, sides 41 to 46%); between 48 and 60% the strip says it
+  could not tell. `--view` tells it on the command line, in Lua and in the MCP tool; the dialog
+  has no such choice.
+- The rim rule takes a drawn light outline on a light background for a blended rim and trims it
+  (one or two pixels); `--edge 0` keeps it.
 - The eight walk and run strips made from the generated hero pictures have four repeated
   pictures (walk east frame 6, walk north frame 7, run north frames 3 and 8): an in-between
   picture came out the same as the key pose before or after it. The check reports them; the pictures have to be

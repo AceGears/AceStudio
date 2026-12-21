@@ -26,6 +26,7 @@ constexpr int kMinTolerance = 3;      // measured tolerance: the background's no
 constexpr int kMaxAutoTolerance = 12;
 constexpr int kOpaqueFrom = 128;      // alpha from which a pixel counts as drawn
 constexpr int kEdgeTolerance = 24;    // soft edge: this close to the background colour
+constexpr int kMixContrast = 64;      // a mix of background and subject is told only when the two are this far apart
 constexpr int kBlendedEdge = 2;       // the blended rim trimmed unasked, in pixels
 constexpr int kBlendedShare = 40;     // ... when this share (%) of the subject's boundary is close to the background colour
 constexpr std::int64_t kMaxCutPixels = std::int64_t{8192} * 4096;
@@ -262,11 +263,37 @@ Result<CutResult> cutBackground(const Image& src, const CutOptions& opt) {
         }
     }
 
-    // The blended rim a generator leaves between subject and background. Unasked, it is trimmed
-    // where the picture has one: where much of the subject's boundary is close to the background
-    // colour (62% and more on generated pictures, none on hard-edged art). Not on a dark
-    // background: there the rim is dark, reads as outline, and real outlines are as close to the
-    // background as a rim is.
+    // A pixel at the subject's edge that belongs to the rim a generator leaves between subject
+    // and background: close to the background's colour, or a mix of that colour and of the
+    // subject behind it (the pixel on the far side from a background neighbour). The second is
+    // what a dark outline on white or on a key colour leaves: a hairline that is neither colour.
+    const auto mixOf = [](Rgba8 p, Rgba8 bg, Rgba8 q) {
+        const std::int64_t v[3] = {int{q.r} - int{bg.r}, int{q.g} - int{bg.g}, int{q.b} - int{bg.b}};
+        const std::int64_t u[3] = {int{p.r} - int{bg.r}, int{p.g} - int{bg.g}, int{p.b} - int{bg.b}};
+        if (std::max({std::abs(v[0]), std::abs(v[1]), std::abs(v[2])}) < kMixContrast) return false;   // too alike to tell
+        const std::int64_t vv = v[0] * v[0] + v[1] * v[1] + v[2] * v[2], uv = u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+        if (uv <= 0 || uv * 5 > vv * 4) return false;       // no more than four fifths of the way to the subject
+        for (int c = 0; c < 3; ++c)                          // and on the line between the two
+            if (std::abs(u[c] * vv - uv * v[c]) > kEdgeTolerance * vv) return false;
+        return true;
+    };
+    const auto rimAt = [&](int x, int y) {
+        const std::size_t i = at(x, y);
+        if (deviation(px[i], out.background) <= kEdgeTolerance) return true;
+        // Across the pixel in eight directions: at a corner of the rim the subject lies diagonally behind.
+        constexpr int dx[8] = {-1, 1, 0, 0, -1, 1, -1, 1}, dy[8] = {0, 0, -1, 1, -1, -1, 1, 1};
+        for (int k = 0; k < 8; ++k) {
+            const int bx = x + dx[k], by = y + dy[k], qx = x - dx[k], qy = y - dy[k];
+            if (bx < 0 || by < 0 || bx >= w || by >= h || !background[at(bx, by)]) continue;
+            if (qx < 0 || qy < 0 || qx >= w || qy >= h || background[at(qx, qy)]) continue;
+            if (mixOf(px[i], out.background, px[at(qx, qy)])) return true;
+        }
+        return false;
+    };
+    // Unasked, the rim is trimmed where the picture has one: where much of the subject's
+    // boundary is rim (62% and more on generated pictures on grey, none on hard-edged art). Not
+    // on a dark background: there the rim is dark, reads as outline, and real outlines are as
+    // close to the background as a rim is.
     int edge = opt.edge;
     if (edge == CutOptions::kAutoEdge) {
         edge = 0;
@@ -280,20 +307,21 @@ Result<CutResult> cutBackground(const Image& src, const CutOptions& opt) {
                           (y + 1 < h && background[at(x, y + 1)])))
                         continue;
                     ++boundary;
-                    if (deviation(px[i], out.background) <= kEdgeTolerance) ++blended;
+                    if (rimAt(x, y)) ++blended;
                 }
             if (boundary > 0 && blended * 100 >= boundary * kBlendedShare) edge = kBlendedEdge;
         }
     }
-    // Soft edge: what is close to the background colour and touches the background, `edge` deep.
+    // Soft edge: what is rim and touches the background, `edge` deep.
     for (int pass = 0; pass < edge; ++pass) {
         std::vector<std::size_t> rim;
         for (int y = 0; y < h; ++y)
             for (int x = 0; x < w; ++x) {
                 const std::size_t i = at(x, y);
-                if (background[i] || deviation(px[i], out.background) > kEdgeTolerance) continue;
-                if ((x > 0 && background[i - 1]) || (x + 1 < w && background[i + 1]) ||
-                    (y > 0 && background[at(x, y - 1)]) || (y + 1 < h && background[at(x, y + 1)]))
+                if (background[i]) continue;
+                if (((x > 0 && background[i - 1]) || (x + 1 < w && background[i + 1]) ||
+                     (y > 0 && background[at(x, y - 1)]) || (y + 1 < h && background[at(x, y + 1)])) &&
+                    rimAt(x, y))
                     rim.push_back(i);
             }
         if (rim.empty()) break;
@@ -377,6 +405,42 @@ Result<Image> reduceArea(const Image& src, int width, int height) {
     }
     return out;
 }
+
+namespace {
+
+// See StripOptions::view.
+constexpr double kFrontSymmetry = 0.60, kSideSymmetry = 0.48;
+
+// The share of the head that is alike left and right: of the pixels that the
+// top 42% of the figure or its mirror image cover, those where both have the
+// figure in colours no more than 48 apart. A face seen from the front and
+// hair seen from the back are alike; a profile is not.
+double headSymmetry(const Image& cell) {
+    const IntRect b = cell.opaqueBounds();
+    if (b.empty()) return 0;
+    const int rows = std::max(1, b.h * 42 / 100);
+    int x0 = cell.width(), x1 = -1;
+    for (int y = b.y; y < b.y + rows; ++y)
+        for (int x = b.x; x < b.x + b.w; ++x)
+            if (cell.pixel(x, y).a > 0) {
+                x0 = std::min(x0, x);
+                x1 = std::max(x1, x);
+            }
+    if (x1 < x0) return 0;
+    long covered = 0, same = 0;
+    for (int y = b.y; y < b.y + rows; ++y)
+        for (int x = x0; x <= x1; ++x) {
+            const Rgba8 p = cell.pixel(x, y), q = cell.pixel(x0 + x1 - x, y);
+            if (p.a == 0 && q.a == 0) continue;
+            ++covered;
+            if (p.a > 0 && q.a > 0 && std::abs(int{p.r} - int{q.r}) <= 48 && std::abs(int{p.g} - int{q.g}) <= 48 &&
+                std::abs(int{p.b} - int{q.b}) <= 48)
+                ++same;
+        }
+    return covered ? static_cast<double>(same) / static_cast<double>(covered) : 0;
+}
+
+} // namespace
 
 Result<StripResult> buildStrip(const std::vector<Image>& figures, const StripOptions& opt) {
     const int n = static_cast<int>(figures.size());
@@ -495,11 +559,34 @@ Result<StripResult> buildStrip(const std::vector<Image>& figures, const StripOpt
         out.clip.frames.push_back(std::move(cell));
         out.clip.durations.push_back(opt.frameMs);
     }
-    // What the figure is, so that checkClip judges a walk of a two-legged figure as a walk.
-    const motion::Subject subject = motion::analyzeSubject(out.clip.frames.front());
-    out.clip.body = subject.body;
-    out.clip.frontView = subject.body == motion::Body::Biped && subject.frontView;
+    // What the figure is, so that checkClip judges a walk of a two-legged
+    // figure as a walk. From all frames: the first may have a foot in the air
+    // and then looks like a body without legs (the first strip made straight
+    // from generated pictures did, and no leg of it was checked).
+    out.clip.body = motion::analyzeSubject(out.clip.frames.front()).body;
+    std::vector<double> alike;
+    for (const Image& cell : out.clip.frames) {
+        if (motion::analyzeSubject(cell).body == motion::Body::Biped) out.clip.body = motion::Body::Biped;
+        alike.push_back(headSymmetry(cell));
+    }
+    std::sort(alike.begin(), alike.end());
+    out.headSymmetry = alike[alike.size() / 2];
+    out.view = opt.view != View::Auto ? opt.view
+               : out.headSymmetry >= kFrontSymmetry ? View::Front
+               : out.headSymmetry <= kSideSymmetry ? View::Side
+               : View::Undecided;
+    out.clip.frontView = out.clip.body == motion::Body::Biped && out.view == View::Front;
     out.clip.redrawn = true;   // every frame is a drawing of its own
+    // A walk whose legs cannot be checked says so, instead of passing.
+    if (opt.name == "walk" || opt.name == "run" || opt.name == "sprint") {
+        if (out.clip.body != motion::Body::Biped)
+            out.notes.push_back("No frame shows two feet apart, so the legs were not checked as a " + opt.name + "'s.");
+        else if (out.view == View::Undecided)
+            out.notes.push_back("Whether the figure is seen from the front or from the side could not be told (its head is " +
+                                std::to_string(static_cast<int>(std::lround(out.headSymmetry * 100))) +
+                                "% alike left and right), so the check for one leg stepping twice was left out. Say which "
+                                "(command line: --view front or --view side).");
+    }
     out.anchor = opt.anchor;
     return out;
 }
@@ -637,6 +724,8 @@ Result<StripFiles> writeStrip(const StripResult& strip, const std::filesystem::p
                    {"anchor", strip.anchor == Anchor::Head ? "head" : "centre"},
                    {"sources", list},
                    {"notes", strip.notes},
+                   {"view", strip.view == View::Front ? "front" : strip.view == View::Side ? "side" : "undecided"},
+                   {"headSymmetry", strip.headSymmetry},
                    {"check",
                     {{"maxAreaChange", chk.maxAreaChange},
                      {"minNeighbourIoU", chk.minNeighbourIoU},

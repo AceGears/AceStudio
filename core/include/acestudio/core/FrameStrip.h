@@ -109,6 +109,12 @@ Result<Image> reduceArea(const Image& src, int width, int height);
 
 enum class Anchor { Head, Centre };
 
+// From where the figure is seen. It decides how a walk's legs are checked:
+// from the front (or the back) the two steps are mirror images of each other,
+// from the side they are not. Auto is an option only (find out), Undecided a
+// result only.
+enum class View { Auto, Front, Side, Undecided };
+
 struct StripOptions {
     // The height in pixels that the reference figure is reduced to; 0 = the
     // figures keep their size. Figures are never enlarged.
@@ -132,6 +138,13 @@ struct StripOptions {
     int frameMs = 100;
     std::string name = "frames";
     bool loops = true;
+    // Auto: told from the head (the top 42% of the figure), over all frames:
+    // Front when at least 60% of it is alike left and right, Side when at
+    // most 48% is. Measured on nine strips of generated pictures of two
+    // characters: five front and back views gave 52 to 92%, four side views
+    // 41 to 46%. Between the two it stays Undecided (two of the five did),
+    // the legs are not compared, and a walk's strip says so in its notes.
+    View view = View::Auto;
 };
 
 struct StripFrame {
@@ -156,11 +169,15 @@ struct StripResult {
     int groundRow = 0;                 // the row the feet stand on
     int anchorColumn = 0;              // the column the head (or the middle) sits on
     Anchor anchor = Anchor::Head;      // which of the two
+    View view = View::Undecided;       // as told or as found; never Auto
+    double headSymmetry = 0;           // the share of the head that is alike left and right (median of the frames)
     std::vector<StripFrame> frames;
     std::vector<std::string> notes;
 };
 
-// `figures`: frames with transparent backgrounds, of any sizes. Errors when
+// `figures`: frames with transparent backgrounds, of any sizes. What the
+// figure is (clip.body) is taken from all frames: a body with two legs when
+// any frame shows two feet. Errors when
 // a frame is empty, an option names a frame that does not exist, a figure
 // would have to be enlarged, or a figure does not fit the given cell.
 Result<StripResult> buildStrip(const std::vector<Image>& figures, const StripOptions& opt = {});

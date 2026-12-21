@@ -743,6 +743,12 @@ run(0 frames "${G}/f1.png" "${G}/f2.png" --out "${WORKDIR}/strip" --name hero_wa
 run(1 frames --out "${WORKDIR}/strip2")                                                            # no pictures
 run(1 frames "${G}/f1.png" "${G}/f2.png")                                                          # neither --out nor --project
 run(1 frames "${G}/f1.png" "${G}/f2.png" --out "${WORKDIR}/strip2" --anchor nose)
+run(1 frames "${G}/f1.png" "${G}/f2.png" --out "${WORKDIR}/strip2" --view above)
+run(0 --json frames "${G}/f1.png" "${G}/f2.png" --out "${WORKDIR}/strip_side" --height 48 --view side)
+string(JSON fr_view GET "${LAST_OUT}" view)
+if(NOT fr_view STREQUAL "side")
+    message(FATAL_ERROR "frames --view side: ${LAST_OUT}")
+endif()
 run(1 frames "${G}/f1.png" "${G}/f2.png" --out "${WORKDIR}/strip2" --height 48 --cell 20x50)       # the figure does not fit
 run(1 frames "${G}/f1.png" "${G}/f2.png" --out "${WORKDIR}/strip2" --height 48 --scale-from 3)     # no such frame
 run(1 frames "${G}/f1.png" "${G}/f2.png" --out "${WORKDIR}/strip2" --height 48 --scale-from 1 --fit-each)

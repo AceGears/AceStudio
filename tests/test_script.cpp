@@ -645,6 +645,10 @@ TEST_CASE("Lua cuts pictures off a flat background and aligns them into a strip"
         assert(strip.frames[1]:hex(25, 5) == '#e6b48cff' and strip.frames[1]:hex(0, 0) == '#00000000')
         assert(strip.loops and #strip.notes == 0 and type(strip.issues) == 'table')
         assert(strip.body == 'biped')
+        -- The view is found from the head (alike left and right: the front), or told.
+        assert(strip.view == 'front' and strip.head_symmetry > 0.9)
+        assert(ace.frames_to_strip({a, b}, {height = 48, view = 'side'}).view == 'side')
+        assert(not pcall(ace.frames_to_strip, {a, b}, {height = 48, view = 'above'}))
         local s2 = strip.sources[2]
         assert(s2.x == 90 and s2.y == 50 and s2.w == 144 and s2.h == 192 and s2.scale == 0.25)
         assert(s2.width == 36 and s2.height == 48 and s2.left == 13 and s2.top == 1)

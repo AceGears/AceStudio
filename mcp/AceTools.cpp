@@ -740,6 +740,9 @@ std::vector<Tool> aceStudioTools(const ToolEnv& envIn) {
                       {"cell", str("Cell size as WxH, e.g. 80x84 (default: the smallest that holds every frame)")},
                       {"margin", integer("Pixels under the feet, and around the figure in an automatic cell (default 1)", 0, 64)},
                       {"anchor", oneOf("What stays on one column (default head; centre for a run, which leans)", {"head", "centre"})},
+                      {"view", oneOf("From where the figure is seen, front (or back) or side; default: told from the head, and the notes "
+                                     "say when it could not be told. It decides how a walk's two steps are compared",
+                                     {"front", "side"})},
                       {"scale_from", integer("The picture (from 1) whose figure sets the scale (default: the median height)", 1)},
                       {"fit_each", boolean("Scale every figure to the height on its own (pictures drawn at different sizes)")},
                       {"frame_ms", integer("Frame duration in ms (default 100)", 10, 60000)},
@@ -768,7 +771,8 @@ std::vector<Tool> aceStudioTools(const ToolEnv& envIn) {
                      b.flag("append", "--append");
                      for (const auto& [k, f] : std::vector<std::pair<std::string, const char*>>{
                               {"name", "--name"}, {"action", "--action"}, {"height", "--height"}, {"cell", "--cell"},
-                              {"margin", "--margin"}, {"anchor", "--anchor"}, {"scale_from", "--scale-from"}, {"frame_ms", "--ms"},
+                              {"margin", "--margin"}, {"anchor", "--anchor"}, {"view", "--view"}, {"scale_from", "--scale-from"},
+                              {"frame_ms", "--ms"},
                               {"colors", "--colors"}, {"tolerance", "--tolerance"}, {"edge", "--edge"}})
                          b.opt(k, f);
                      b.flag("fit_each", "--fit-each");

@@ -5,6 +5,22 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
 ## [0.10.0] — 2026-11-01 — Premium AI game asset studio (unreleased)
 
 ### Added
+- **Strips of pictures: the walk checks see front views, and say when they cannot check.** What a
+  strip's figure is was taken from its first frame alone, and a front view was known only by legs
+  that touch. So a walk whose first picture stands on one foot, or whose legs are apart, passed
+  with its legs unchecked. Now two feet in any frame make it a two-legged figure, and the view
+  is told from the head (alike left and right: front or back), or with `--view front|side`
+  (command line, `view` in Lua and the MCP tool; the dialog has no such choice yet). Where the
+  view cannot be told, or no frame shows two feet, the strip's notes say what was not checked.
+  Found on the first walk generated and aligned in one go on the test PC: all four pictures
+  lifted the same leg and nothing said so. The check now reports it, and reports the same for
+  this project's hero: walk south and walk north show the same leg forward in six of eight
+  pictures (looked at; true), which had passed since they were made.
+- **The cut removes a rim that is a mix of the background and the outline**, which is what a
+  dark outline on white or on a key colour leaves (a hairline, seen on the first pictures on
+  white and magenta). Pictures on dark backgrounds come out as before; 72 earlier pictures on
+  grey lose 0.4% of their pixels (median), grey sheets 1.6 to 2.6%, their outlines whole on the
+  six looked at.
 - **A picture that repeats the one before it is reported.** In a strip made of separate drawings
   (`frames`, Frames from Pictures, `ace.frames_to_strip`, the MCP tool) the check now says "Frame 6
   hardly differs from frame 5; the motion pauses there" when 4% or less of the figure changes.

@@ -97,6 +97,42 @@ tags, a sheet of 640 x 672 px, a Godot SpriteFrames file with eight animations a
 animation files. The lowest opaque row is row 83 in all 64 cells. The files were not opened in
 Godot or Unity.
 
+## Straight from the generator (2026-12-20)
+
+The first run in one go, on the test PC (nightly `816de90`, RTX 4070 Laptop, FLUX.2 klein 4B,
+4 steps, 768 x 768, about 65 s a picture including loading the model): one knight on white
+(`ai generate`), four walk poses and two on magenta with that picture as `--reference`, then
+`frames` and `cutout` there. The strip made on the PC was, pixel for pixel, the one this
+machine's build of that day made from the same pictures.
+
+What worked: the model kept the character (armour, scarf, face, proportions) in all six
+pictures; every picture was cut (white #FDFFFE with tolerance 4; the model's magenta is a dark
+pink, #C7047E, tolerance 9 to 10); the four frames came out at one size on one ground row.
+
+What it showed:
+
+| Finding | Measured | Now |
+|---|---|---|
+| A hairline stayed around the figure on white and on magenta. | The rim is one pixel that is a mix of the background and the black outline, not close to the background: on white 34% of the boundary was within 24 of it and 69% within 96; on magenta 4% and 51%. The rule looked for "within 24". | A boundary pixel is also rim when it lies on the line between the background's colour and the pixel behind it, no more than four fifths of the way, and the two are at least 64 apart. Seen at native size: the hairline is gone on both, the outline whole. The 190 earlier pictures: those on dark backgrounds come out as before (118 are unchanged), 72 on grey lose 0.4% of their pixels (median; 1.3% at most), looked at on three. Grey sheets lose 1.6 to 2.6%, looked at on three subjects. |
+| All four pictures lift the same leg, and the walk passed. The prompts said left and right; the model drew one. | The strip took what the figure is from its first frame, which stands on one foot: "not a body with two legs", so no leg was checked. | From all frames: two feet in any frame make it a two-legged figure. The check now says "The legs barely move" (26%) and "The same leg steps in frames half a cycle apart (2 pairs)". |
+| The same check had never run on the hero either. | A front view was only known by legs that touch, and the hero's are apart. | The view is told from the head (below). The hero's walk south and north then show the same fault: six of eight pictures with the same leg forward, in both. Looked at in enlarged leg bands: true. |
+
+**The view from the head.** Of the top 42% of the figure, the share that is alike left and right
+(same place mirrored, colours within 48), median over the frames:
+
+| | Strips | Alike |
+|---|---|---|
+| Front and back | knight walk, hero walk south and north, hero run south and north | 92, 70, 88, 52, 59% |
+| Side | hero walk and run, west and east | 45, 46, 41, 43% |
+
+60% and more is taken as front or back, 48% and less as side. Between them (the two runs, whose
+heads lean) the strip says that it could not tell and what was not checked; `--view` tells it.
+Two characters are a thin basis for the two numbers.
+
+Not done: the pictures were not generated again with the legs right, and nothing was tried to
+make the model draw the other leg (mirroring a step picture is the obvious candidate, and
+`frames --mirror` only mirrors whole strips).
+
 ## Repeated pictures
 
 Looking at the eight strips in a motion sheet (the review skill's `motion_sheet.py`: the frames,
@@ -123,8 +159,8 @@ steps (12% next to 36%) are not checked: no measurement here says how uneven a w
 
 ## What it does not do
 
-- **Black, grey and nothing else were measured.** No picture on white or on a key colour such as
-  magenta was among the 198. The rules do not depend on the colour, but that is reasoning, not a run.
+- **White and a key colour were measured on seven pictures of one figure** (see "Straight from
+  the generator" above); black and grey on 198.
 - **One character.** The frame alignment and the head check were measured on one chibi hero. The
   42% head band suits its proportions; a tall figure with raised arms would be anchored on its arms.
 - **A background with a gradient or a vignette** is not one colour: such a picture is refused, or

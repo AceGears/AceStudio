@@ -276,7 +276,7 @@ TEST_CASE("A picture that is all background is refused", "[framestrip][cut]") {
 // generated props on grey).
 TEST_CASE("The soft edge is trimmed to the asked depth", "[framestrip][cut]") {
     const Rgba8 outerRim{165, 166, 169, 255};   // 10 from the background
-    const Rgba8 innerRim{150, 151, 154, 255};   // 25 from it: no longer close
+    const Rgba8 innerRim{150, 151, 154, 255};   // 25 from it: not close, but a mix of it and the outline behind
     Image img = backdrop(64, 64, kGrey, 1);
     img.fillRect({16, 16, 32, 32}, outerRim);
     img.fillRect({17, 17, 30, 30}, innerRim);
@@ -296,17 +296,23 @@ TEST_CASE("The soft edge is trimmed to the asked depth", "[framestrip][cut]") {
         auto res = cutBackground(img);
         REQUIRE(res);
         CHECK(res.value().image.pixel(16, 30).a == 0);
-        CHECK(res.value().image.pixel(17, 30) == innerRim);
-        CHECK(res.value().bounds == IntRect{17, 17, 30, 30});
+        CHECK(res.value().image.pixel(17, 30).a == 0);
+        CHECK(res.value().image.pixel(18, 30) == kOutline);
+        CHECK(res.value().bounds == IntRect{18, 18, 28, 28});
     }
-    SECTION("trimmed, only what is close to the background colour goes") {
+    SECTION("trimmed one deep, the second ring stays; the outline stays at any depth") {
         CutOptions o;
-        o.edge = 2;
+        o.edge = 1;
         auto res = cutBackground(img, o);
         REQUIRE(res);
         CHECK(res.value().image.pixel(16, 30).a == 0);
         CHECK(res.value().image.pixel(17, 30) == innerRim);
         CHECK(res.value().bounds == IntRect{17, 17, 30, 30});
+        o.edge = 6;
+        auto deep = cutBackground(img, o);
+        REQUIRE(deep);
+        CHECK(deep.value().image.pixel(18, 30) == kOutline);
+        CHECK(deep.value().bounds == IntRect{18, 18, 28, 28});
     }
 }
 
@@ -321,6 +327,55 @@ TEST_CASE("Hard-edged art is not trimmed unasked", "[framestrip][cut]") {
     REQUIRE(res);
     CHECK(res.value().image.pixel(20, 16) == pale);
     CHECK(res.value().bounds == IntRect{16, 16, 24, 32});
+}
+
+// The first pictures on white and on a key colour (2026-12-20, a knight with a
+// black outline) kept a hairline around the figure: one pixel that is neither
+// the background's colour nor the outline's but a mix of the two (on white 34%
+// of the boundary was within 24 of the background, 69% within 96; on magenta 4%
+// and 51%). Close to the background's colour it is not, so it stayed.
+TEST_CASE("A rim that is a mix of the background and the outline behind it is trimmed", "[framestrip][cut]") {
+    const Rgba8 ink{12, 12, 14, 255}, fill{60, 150, 70, 255};
+    const auto mix = [](Rgba8 a, Rgba8 b, int ofB) {   // ofB in percent
+        const auto ch = [&](int x, int y) { return static_cast<std::uint8_t>((x * (100 - ofB) + y * ofB) / 100); };
+        return Rgba8{ch(a.r, b.r), ch(a.g, b.g), ch(a.b, b.b), 255};
+    };
+    const auto drawn = [&](Rgba8 bg) {
+        Image img = backdrop(96, 96, bg, 1);
+        img.fillRect({23, 23, 50, 50}, mix(bg, ink, 45));    // the mixed ring, one pixel wide
+        img.fillRect({24, 24, 48, 48}, ink);                 // the outline, two pixels
+        img.fillRect({26, 26, 44, 44}, fill);
+        return img;
+    };
+    for (const Rgba8 bg : {Rgba8{253, 255, 254, 255}, Rgba8{199, 4, 126, 255}}) {
+        CAPTURE(int{bg.r}, int{bg.g}, int{bg.b});
+        auto res = cutBackground(drawn(bg));
+        REQUIRE(res);
+        CHECK(res.value().bounds == IntRect{24, 24, 48, 48});      // the ring is gone, the outline whole
+        CHECK(res.value().image.pixel(24, 40) == ink);
+        CHECK(res.value().image.pixel(25, 40) == ink);
+        CHECK(res.value().image.pixel(23, 40).a == 0);
+        // With the trim turned off it stays.
+        CutOptions off;
+        off.edge = 0;
+        auto kept = cutBackground(drawn(bg), off);
+        REQUIRE(kept);
+        CHECK(kept.value().bounds == IntRect{23, 23, 50, 50});
+    }
+}
+
+TEST_CASE("A figure's own edge colours are not taken for a mix", "[framestrip][cut]") {
+    // No outline: the fill meets the white directly, and a darker band lies inside it. The
+    // fill is not between the white and the band (it is the lighter of the two by far).
+    const Rgba8 white{253, 255, 254, 255}, fill{60, 150, 70, 255}, band{30, 60, 35, 255};
+    Image img = backdrop(96, 96, white, 1);
+    img.fillRect({24, 24, 48, 48}, fill);
+    img.fillRect({25, 25, 46, 46}, band);
+    img.fillRect({30, 30, 36, 36}, fill);
+    auto res = cutBackground(img);
+    REQUIRE(res);
+    CHECK(res.value().bounds == IntRect{24, 24, 48, 48});
+    CHECK(res.value().image.pixel(24, 40) == fill);
 }
 
 TEST_CASE("The soft-edge trim takes no more than its depth from a part that is close to the background colour",
@@ -793,7 +848,7 @@ TEST_CASE("A strip of a two-legged figure is checked as a walk when it is named 
     auto res = buildStrip({stand, stand, stand, stand}, o);
     REQUIRE(res);
     CHECK(res.value().clip.body == motion::Body::Biped);
-    CHECK_FALSE(res.value().clip.frontView);
+    CHECK(res.value().clip.frontView);  // its head is the same left and right (see the next test)
     CHECK(res.value().clip.redrawn);    // separate drawings: checked by shape (see checkClip)
     const motion::ClipCheck chk = motion::checkClip(res.value().clip);
     CHECK(chk.legsBarelyMove);      // four times the same drawing is not a walk
@@ -807,6 +862,111 @@ TEST_CASE("A strip of a two-legged figure is checked as a walk when it is named 
     REQUIRE(fromFront);
     CHECK(fromFront.value().clip.body == motion::Body::Biped);
     CHECK(fromFront.value().clip.frontView);
+}
+
+namespace {
+
+// Poses of the figure above, seen from the front (12 px to the unit): the
+// left or the right leg lifted by `lift` units. With a leg lifted one foot
+// stands on the ground.
+Image step(int liftLeft, int liftRight) {
+    Image img(256, 256);
+    const int u = 12, x = 40, y = 30;
+    img.fillRect({x + 2 * u, y, 4 * u, 7 * u}, kSkin);
+    img.fillRect({x, y + 7 * u, 8 * u, 4 * u}, kCloth);
+    img.fillRect({x, y + 11 * u, 3 * u, (5 - liftLeft) * u}, kLeg);
+    img.fillRect({x + 5 * u, y + 11 * u, 3 * u, (5 - liftRight) * u}, kLeg);
+    return img;
+}
+
+// The same figure seen from the side: the face fills the left of the head
+// and hair the right of it.
+Image sideways(const Image& front, int hairFromUnit = 2, int hairRows = 7) {
+    Image img = front;
+    const int u = 12, x = 40, y = 30;
+    img.fillRect({x + (2 + hairFromUnit) * u, y, (4 - hairFromUnit) * u, hairRows * u}, Rgba8{70, 40, 20, 255});
+    return img;
+}
+
+// Hair over the right half of the head's lower rows only: a little over half of the head is alike.
+Image hairy(const Image& front) {
+    Image img = front;
+    img.fillRect({40 + 4 * 12, 30 + 43, 2 * 12, 41}, Rgba8{70, 40, 20, 255});
+    return img;
+}
+
+bool noted(const StripResult& strip, const std::string& text) {
+    for (const std::string& note : strip.notes)
+        if (note.find(text) != std::string::npos) return true;
+    return false;
+}
+
+} // namespace
+
+// The first run of generated pictures straight into a strip (2026-12-20, a
+// knight walking towards the viewer) passed every check although the same leg
+// was lifted in all four pictures. The strip took what the figure is from its
+// first frame alone, where one foot was in the air: not a two-legged body, so
+// no leg was looked at. And a front view was only known by legs that touch.
+TEST_CASE("What a strip's figure is, is taken from all its frames", "[framestrip][strip]") {
+    StripOptions o;
+    o.height = 48;
+    o.name = "walk";
+    SECTION("two feet in any frame make it a two-legged figure") {
+        auto res = buildStrip({step(0, 3), step(0, 0), step(3, 0), step(0, 0)}, o);
+        REQUIRE(res);
+        CHECK(res.value().clip.body == motion::Body::Biped);
+        CHECK(res.value().view == View::Front);
+        CHECK(res.value().clip.frontView);
+        CHECK(motion::checkClip(res.value().clip).sameLegSteps == 0);   // left, then right
+    }
+    SECTION("the same leg lifted in both steps is reported") {
+        auto res = buildStrip({step(0, 3), step(0, 0), step(0, 3), step(0, 0)}, o);
+        REQUIRE(res);
+        const motion::ClipCheck chk = motion::checkClip(res.value().clip);
+        CHECK(chk.sameLegSteps == 1);
+        bool said = false;
+        for (const std::string& issue : chk.issues) said = said || issue.find("The same leg steps") != std::string::npos;
+        CHECK(said);
+    }
+    SECTION("a head that differs left and right is a side view, where legs are not compared as mirror images") {
+        auto res = buildStrip({sideways(step(0, 3)), sideways(step(0, 0)), sideways(step(0, 3)), sideways(step(0, 0))}, o);
+        REQUIRE(res);
+        CHECK(res.value().view == View::Side);
+        CHECK_FALSE(res.value().clip.frontView);
+        CHECK(res.value().headSymmetry < 0.48);
+        CHECK(motion::checkClip(res.value().clip).sameLegSteps == 0);
+        CHECK_FALSE(noted(res.value(), "front or from the side"));
+    }
+    SECTION("a head that is neither is left undecided, and the strip says what was not checked") {
+        auto res = buildStrip({hairy(step(0, 3)), hairy(step(0, 0)), hairy(step(0, 3)), hairy(step(0, 0))}, o);
+        REQUIRE(res);
+        CHECK(res.value().headSymmetry > 0.48);
+        CHECK(res.value().headSymmetry < 0.60);
+        CHECK(res.value().view == View::Undecided);
+        CHECK_FALSE(res.value().clip.frontView);
+        CHECK(noted(res.value(), "front or from the side"));
+        CHECK(noted(res.value(), "--view"));
+        // Told, it is checked.
+        o.view = View::Front;
+        auto told = buildStrip({hairy(step(0, 3)), hairy(step(0, 0)), hairy(step(0, 3)), hairy(step(0, 0))}, o);
+        REQUIRE(told);
+        CHECK(told.value().view == View::Front);
+        CHECK(motion::checkClip(told.value().clip).sameLegSteps == 1);
+        CHECK_FALSE(noted(told.value(), "front or from the side"));
+    }
+    SECTION("what is not named a walk gets no note about its view") {
+        o.name = "idle";
+        auto res = buildStrip({hairy(step(0, 0)), hairy(step(0, 0))}, o);
+        REQUIRE(res);
+        CHECK(res.value().notes.empty());
+    }
+    SECTION("a walk in which no frame shows two feet says that its legs were not checked") {
+        auto res = buildStrip({step(0, 3), step(0, 2), step(0, 3), step(0, 2)}, o);
+        REQUIRE(res);
+        CHECK(res.value().clip.body != motion::Body::Biped);
+        CHECK(noted(res.value(), "No frame shows two feet"));
+    }
 }
 
 TEST_CASE("One picture is cut out, trimmed to its subject and reduced", "[framestrip][cutout]") {

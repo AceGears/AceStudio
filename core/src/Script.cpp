@@ -1167,6 +1167,11 @@ void bind(sol::state_view lua, Runtime& rt) {
             const std::string anchor = t["anchor"].get_or(std::string("head"));
             if (anchor == "centre" || anchor == "center") o.anchor = frames::Anchor::Centre;
             else if (anchor != "head") fail("anchor is \"head\" or \"centre\"");
+            if (const sol::optional<std::string> view = t["view"]) {
+                if (*view == "front" || *view == "back") o.view = frames::View::Front;
+                else if (*view == "side") o.view = frames::View::Side;
+                else fail("view is \"front\" (or \"back\") or \"side\"");
+            }
             if (const std::string cell = t["cell"].get_or(std::string()); !cell.empty()) {
                 const auto x = cell.find('x');
                 if (x == std::string::npos) fail("cell is \"WxH\"");
@@ -1212,6 +1217,8 @@ void bind(sol::state_view lua, Runtime& rt) {
         res["anchor_column"] = r.anchorColumn;
         res["loops"] = r.clip.loops;
         res["body"] = std::string(motion::toString(r.clip.body));
+        res["view"] = r.view == frames::View::Front ? "front" : r.view == frames::View::Side ? "side" : "undecided";
+        res["head_symmetry"] = r.headSymmetry;
         res["notes"] = noteTable(lv, r.notes);
         res["issues"] = noteTable(lv, chk.issues);
         return res;

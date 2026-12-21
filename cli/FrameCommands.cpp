@@ -39,7 +39,7 @@ json colourOrNull(Rgba8 c, bool none) { return none ? json(nullptr) : json(c.toH
 } // namespace
 
 // frames <picture1.png> [<picture2.png> ...] --out <folder> [--name frames] [--action walk] [--height H]
-//        [--cell WxH] [--margin 1] [--anchor head|centre] [--scale-from N | --fit-each] [--ms 100] [--no-loop]
+//        [--cell WxH] [--margin 1] [--anchor head|centre] [--view front|side] [--scale-from N | --fit-each] [--ms 100] [--no-loop]
 //        [--mirror] [--colors N] [--tolerance N] [--key] [--shadow] [--edge N] [--largest]
 //        [--project <file.acestudio> [--tag NAME] [--append]]
 int cmdFrames(const Args& a, Output& out) {
@@ -81,6 +81,11 @@ int cmdFrames(const Args& a, Output& out) {
     if (anchor == "head") strip.anchor = frames::Anchor::Head;
     else if (anchor == "centre" || anchor == "center") strip.anchor = frames::Anchor::Centre;
     else return out.fail(kUsage, "frames: --anchor expects head or centre");
+    if (const auto view = a.opt("view")) {
+        if (*view == "front" || *view == "back") strip.view = frames::View::Front;
+        else if (*view == "side") strip.view = frames::View::Side;
+        else return out.fail(kUsage, "frames: --view expects front (or back) or side");
+    }
     strip.fitEach = a.flags.count("fit-each") > 0;
     if (auto from = a.opt("scale-from")) {
         const auto v = parseInt(*from);
@@ -146,7 +151,9 @@ int cmdFrames(const Args& a, Output& out) {
         human = "Wrote " + files.value().png.string() + " and " + files.value().gif.string() + "\n";
     } else {
         j = {{"name", name}, {"frames", c.frames.size()}, {"frameWidth", r.cellWidth}, {"frameHeight", r.cellHeight},
-             {"groundRow", r.groundRow}, {"anchorColumn", r.anchorColumn}, {"notes", r.notes}};
+             {"groundRow", r.groundRow}, {"anchorColumn", r.anchorColumn}, {"notes", r.notes},
+             {"view", r.view == frames::View::Front ? "front" : r.view == frames::View::Side ? "side" : "undecided"},
+             {"headSymmetry", r.headSymmetry}};
     }
     if (doc) {
         if (auto st = saveProject(*doc, *project); !st) return out.fail(st.error());
