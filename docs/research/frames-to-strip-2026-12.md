@@ -129,9 +129,13 @@ What it showed:
 heads lean) the strip says that it could not tell and what was not checked; `--view` tells it.
 Two characters are a thin basis for the two numbers.
 
-Not done: the pictures were not generated again with the legs right, and nothing was tried to
-make the model draw the other leg (mirroring a step picture is the obvious candidate, and
-`frames --mirror` only mirrors whole strips).
+**The other step as a mirror image.** Nothing was tried to make the model draw the other leg.
+Instead `frames --mirror-half` takes the pictures of half a cycle and adds their mirror images
+about the anchor as the other half. The hero's walk south and north from their first four
+pictures, and the knight's walk from two: no finding from the check, feet alternating in the
+motion sheet, and frame-to-frame change the same in both halves (walk north: 33, 32, 9, 14 and
+33, 32, 9, 12%). What is on one side only changes sides with every step (the hero's hair spikes
+and belt strap, looked at enlarged). The pictures were not generated again.
 
 ## Repeated pictures
 

@@ -133,6 +133,12 @@ struct StripOptions {
     int cellWidth = 0, cellHeight = 0;
     int margin = 1;
     bool mirror = false;               // flip every frame left to right
+    // The frames are half a cycle: the other half is added as their mirror
+    // images about the anchor, in the same order. For a walk or run seen from
+    // the front or the back, whose second step mirrors the first; an image
+    // model asked for both steps tends to draw the same leg twice. What the
+    // figure has on one side only changes sides with every step.
+    bool mirrorHalf = false;
     // All frames share one palette of this many colours; 0 = colours as they are.
     int colors = 0;
     int frameMs = 100;
@@ -161,6 +167,9 @@ struct StripFrame {
     int shadowPixels = 0;
     bool alreadyTransparent = false;
     bool touchesEdge = false;
+    // The frame (from 0) that this one is the mirror image of (StripOptions::
+    // mirrorHalf); -1 = a picture of its own.
+    int mirrorOf = -1;
 };
 
 struct StripResult {

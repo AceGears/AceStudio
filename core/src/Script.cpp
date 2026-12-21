@@ -1158,6 +1158,7 @@ void bind(sol::state_view lua, Runtime& rt) {
             o.height = t["height"].get_or(0);
             o.margin = t["margin"].get_or(1);
             o.fitEach = t["fit_each"].get_or(false);
+            o.mirrorHalf = t["mirror_half"].get_or(false);
             o.scaleFrom = t["scale_from"].get_or(0) - 1;      // pictures count from 1; none = the median height
             o.frameMs = t["ms"].get_or(100);
             o.loops = t["loop"].get_or(true);
@@ -1187,7 +1188,7 @@ void bind(sol::state_view lua, Runtime& rt) {
             if (o.frameMs < 10 || o.frameMs > 60000) fail("ms is 10 to 60000");
             if (o.fitEach && o.scaleFrom >= 0) fail("scale_from and fit_each cannot be used together");
         }
-        ensureRoom(room + largest);
+        ensureRoom((o.mirrorHalf ? 2 * room : room) + largest);   // a mirrored half is as many frames again
         const frames::StripResult r = unwrap(frames::framesToStrip(pictures, cut, o));
         const motion::ClipCheck chk = motion::checkClip(r.clip);
         sol::state_view lv(ts);
@@ -1205,6 +1206,7 @@ void bind(sol::state_view lua, Runtime& rt) {
             s["enclosed_pixels"] = f.enclosedPixels;
             s["shadow_pixels"] = f.shadowPixels;
             s["touches_edge"] = f.touchesEdge;
+            if (f.mirrorOf >= 0) s["mirror_of"] = f.mirrorOf + 1;   // the frame it is the mirror image of, from 1 as Lua counts
             sources[i + 1] = s;
         }
         sol::table res = lv.create_table();

@@ -443,7 +443,7 @@ double headSymmetry(const Image& cell) {
 } // namespace
 
 Result<StripResult> buildStrip(const std::vector<Image>& figures, const StripOptions& opt) {
-    const int n = static_cast<int>(figures.size());
+    int n = static_cast<int>(figures.size());
     if (n == 0) return Error{ErrorCode::InvalidArgument, "buildStrip: no frames"};
     const auto frameName = [](int i) { return "frame " + std::to_string(i + 1); };
     if (opt.scaleFrom >= n)
@@ -526,6 +526,19 @@ Result<StripResult> buildStrip(const std::vector<Image>& figures, const StripOpt
         for (int i = 0; i < n; ++i) all.blit(scaled[static_cast<std::size_t>(i)], (i % columns) * widest, (i / columns) * tall);
         const Palette palette = extractPalette(all, static_cast<std::size_t>(opt.colors));
         for (Image& f : scaled) f = mapToPalette(f, palette);
+    }
+
+    // The other half of the cycle: every frame again, mirrored about its anchor.
+    if (opt.mirrorHalf) {
+        for (int i = 0; i < n; ++i) {
+            const std::size_t at = static_cast<std::size_t>(i);
+            scaled.push_back(flipHorizontal(scaled[at]));
+            anchor2.push_back(2 * scaled[at].width() - anchor2[at]);
+            StripFrame info = out.frames[at];
+            info.mirrorOf = i;
+            out.frames.push_back(info);
+        }
+        n *= 2;
     }
 
     // The cell: the anchor on its middle column and room for the widest reach either side of it;
@@ -640,6 +653,20 @@ Result<StripResult> framesToStrip(const std::vector<Image>& pictures, const CutO
             mostFrame = i;
         }
     }
+    // Mirrored frames: what the cut found in the pictures they mirror.
+    for (std::size_t i = cuts.size(); i < out.frames.size(); ++i) {
+        StripFrame& f = out.frames[i];
+        if (f.mirrorOf < 0 || static_cast<std::size_t>(f.mirrorOf) >= cuts.size()) continue;
+        const StripFrame& from = out.frames[static_cast<std::size_t>(f.mirrorOf)];
+        f.background = from.background;
+        f.tolerance = from.tolerance;
+        f.specksRemoved = from.specksRemoved;
+        f.enclosedPatches = from.enclosedPatches;
+        f.enclosedPixels = from.enclosedPixels;
+        f.alreadyTransparent = from.alreadyTransparent;
+        f.touchesEdge = from.touchesEdge;
+        f.shadowPixels = from.shadowPixels;
+    }
     // A gap and a drawn part of the background's colour look the same: say that it was left in
     // rather than guess (docs/research/walk-animation-failure-2026-11.md, fix 4).
     if (withPatches > 0 && !c.key)
@@ -694,7 +721,10 @@ Result<StripFiles> writeStrip(const StripResult& strip, const std::filesystem::p
     json list = json::array();
     for (std::size_t i = 0; i < strip.frames.size(); ++i) {
         const StripFrame& f = strip.frames[i];
-        list.push_back({{"file", i < sources.size() ? json(sources[i]) : json(nullptr)},
+        // A mirrored frame names the picture it is the mirror image of.
+        const std::size_t from = f.mirrorOf >= 0 ? static_cast<std::size_t>(f.mirrorOf) : i;
+        list.push_back({{"file", from < sources.size() ? json(sources[from]) : json(nullptr)},
+                        {"mirrorOf", f.mirrorOf >= 0 ? json(f.mirrorOf) : json(nullptr)},
                         {"bounds", {f.source.x, f.source.y, f.source.w, f.source.h}},
                         {"scale", f.scale},
                         {"width", f.width},

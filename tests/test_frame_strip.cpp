@@ -969,6 +969,68 @@ TEST_CASE("What a strip's figure is, is taken from all its frames", "[framestrip
     }
 }
 
+// An image model mixes up left and right: asked for the two steps of a walk
+// towards the viewer, it drew the same leg forward in both (the knight of
+// 2026-12-20, and six of eight pictures of the hero's walk south). Seen from
+// the front or the back the other step is the mirror image of the first.
+TEST_CASE("Half a cycle of pictures becomes a whole one, the other half mirrored", "[framestrip][strip]") {
+    StripOptions o;
+    o.height = 48;
+    o.name = "walk";
+    o.mirrorHalf = true;
+    SECTION("the second half mirrors the first about the anchor column") {
+        auto res = buildStrip({step(0, 3), step(0, 0)}, o);
+        REQUIRE(res);
+        const StripResult& r = res.value();
+        REQUIRE(r.clip.frames.size() == 4);
+        REQUIRE(r.frames.size() == 4);
+        CHECK(r.clip.durations.size() == 4);
+        CHECK(r.frames[0].mirrorOf == -1);
+        CHECK(r.frames[2].mirrorOf == 0);
+        CHECK(r.frames[3].mirrorOf == 1);
+        // About the anchor, which is the middle of the anchor column or its left edge
+        // (a head an even number of pixels wide has its middle between two pixels).
+        const auto differing = [&](int twiceAxis) {
+            int count = 0;
+            for (int y = 0; y < r.cellHeight; ++y)
+                for (int x = 0; x < r.cellWidth; ++x) {
+                    const int mx = twiceAxis - x;
+                    const Rgba8 want = mx >= 0 && mx < r.cellWidth ? r.clip.frames[0].pixel(mx, y) : Rgba8::transparent();
+                    count += r.clip.frames[2].pixel(x, y) == want ? 0 : 1;
+                }
+            return count;
+        };
+        CHECK(std::min(differing(2 * r.anchorColumn), differing(2 * r.anchorColumn - 1)) == 0);
+        // Left, then right: nothing steps twice, where the same picture four times over did (see above).
+        const motion::ClipCheck chk = motion::checkClip(r.clip);
+        CHECK(r.clip.frontView);
+        CHECK(chk.sameLegSteps == 0);
+        CHECK(chk.heldFrames.empty());
+    }
+    SECTION("a figure that reaches to one side fits, and reaches to the other in the second half") {
+        o.name = "frames";
+        auto res = buildStrip({figure(256, 256, 40, 30, 12, 4), figure(256, 256, 40, 30, 12, 0)}, o);
+        REQUIRE(res);
+        const StripResult& r = res.value();
+        REQUIRE(r.clip.frames.size() == 4);
+        const auto [first0, last0] = columnsOf(r.clip.frames[0], kCloth);
+        const auto [first2, last2] = columnsOf(r.clip.frames[2], kCloth);
+        CHECK(last0 - r.anchorColumn > r.anchorColumn - first0);     // the arm on the right
+        CHECK(r.anchorColumn - first2 > last2 - r.anchorColumn);     // and on the left
+        CHECK(std::abs(first2 - (2 * r.anchorColumn - last0)) <= 1);
+    }
+    SECTION("cut pictures: the mirrored frames carry what the cut found in their pictures") {
+        auto res = framesToStrip({pictureOf(step(0, 3)), pictureOf(step(0, 0))}, {}, o);
+        REQUIRE(res);
+        const StripResult& r = res.value();
+        REQUIRE(r.frames.size() == 4);
+        CHECK(r.frames[2].background == r.frames[0].background);
+        CHECK(r.frames[2].tolerance == r.frames[0].tolerance);
+        CHECK(r.frames[2].source == r.frames[0].source);
+        CHECK(r.frames[3].mirrorOf == 1);
+    }
+}
+
 TEST_CASE("One picture is cut out, trimmed to its subject and reduced", "[framestrip][cutout]") {
     const Image grey = backdrop(96, 64, kGrey, 1);
     const Image fence = fenceOn(grey);      // 64 x 40 at 16, 12

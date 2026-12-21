@@ -357,6 +357,14 @@ frames half a cycle apart; the walk limps". For that it has to know the view: it
 head (alike left and right: the front or the back), and when it cannot, the strip's notes say so
 and ask for `--view front` or `--view side`. The dialog has no such choice yet.
 
+The remedy for such a walk: give `frames` only the pictures of one step and add `--mirror-half`.
+The other step is then the mirror image of the first, so the legs alternate. What the character
+has on one side only (a sword hand, a parting) changes sides with every step.
+
+```
+acestudio-cli frames stand.png step1.png step2.png step3.png --mirror-half --out strips --name walk_south --action walk --height 64
+```
+
 With `--cell 80x84` every strip of a character has the same cell and the same pivot. Such strips
 go into one project, a tag each, and from there into a sheet with Godot and Unity files:
 

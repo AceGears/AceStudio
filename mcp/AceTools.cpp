@@ -745,6 +745,8 @@ std::vector<Tool> aceStudioTools(const ToolEnv& envIn) {
                                      {"front", "side"})},
                       {"scale_from", integer("The picture (from 1) whose figure sets the scale (default: the median height)", 1)},
                       {"fit_each", boolean("Scale every figure to the height on its own (pictures drawn at different sizes)")},
+                      {"mirror_half", boolean("The pictures are half a cycle: the other half is added as their mirror images (a walk towards "
+                                              "or away from the viewer, where image models draw the same leg forward twice)")},
                       {"frame_ms", integer("Frame duration in ms (default 100)", 10, 60000)},
                       {"loop", boolean("Whether the strip loops (default true)")},
                       {"mirror", boolean("Flip every frame left to right")},
@@ -776,6 +778,7 @@ std::vector<Tool> aceStudioTools(const ToolEnv& envIn) {
                               {"colors", "--colors"}, {"tolerance", "--tolerance"}, {"edge", "--edge"}})
                          b.opt(k, f);
                      b.flag("fit_each", "--fit-each");
+                     b.flag("mirror_half", "--mirror-half");
                      b.flag("mirror", "--mirror");
                      b.flag("key", "--key");
                      b.flag("shadow", "--shadow");

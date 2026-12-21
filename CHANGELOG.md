@@ -5,6 +5,15 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
 ## [0.10.0] — 2026-11-01 — Premium AI game asset studio (unreleased)
 
 ### Added
+- **Half a cycle of pictures makes a whole one** (`frames --mirror-half`, `mirror_half` in Lua and
+  the MCP tool): the other half is added as the pictures' mirror images about the anchor. For a
+  walk towards or away from the viewer, where an image model draws the same leg forward in both
+  steps. With the first four pictures of this project's hero's walk south and of its walk north,
+  mirrored, the check finds nothing (it reported three pairs of frames with the same leg in
+  each), and the feet alternate in the motion sheet; the same for the knight from two pictures.
+  What a figure has on one side only changes sides with every step: on the hero, hair spikes
+  and a belt strap (looked at enlarged). The dialog has no such choice yet. The game's sheet
+  was not rebuilt.
 - **Strips of pictures: the walk checks see front views, and say when they cannot check.** What a
   strip's figure is was taken from its first frame alone, and a front view was known only by legs
   that touch. So a walk whose first picture stands on one foot, or whose legs are apart, passed

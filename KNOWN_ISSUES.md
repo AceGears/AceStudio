@@ -39,9 +39,17 @@ with `ai generate --reference`) and generating the in-betweens from neighbouring
   forward and one the other (frames half a cycle apart should mirror each other). The check
   reports it since 20 December ("The same leg steps in frames half a cycle apart (3 pairs)");
   until then the strips passed, because a front view was only recognised by legs that touch. The
-  pictures were not generated again. The same check cannot judge the hero's run south and north:
+  pictures were not generated again; `frames --mirror-half` with the first four pictures of each
+  makes cycles that pass, and the game's sheet was not rebuilt with them. The same check cannot
+  judge the hero's run south and north:
   no frame of them shows two feet apart, and the strip's notes now say that the legs were not
   checked. Side views are not checked for this at all.
+- `--mirror-half` mirrors about each frame's anchor, so what the figure has on one side only
+  (a sword hand, a parting, a strap) changes sides with every step. It suits front and back
+  views; for side views it is meaningless and is not refused. The dialog has no such choice.
+- Frames are placed on whole pixels: a head an even number of pixels wide in one frame and an odd
+  number in the next sits half a pixel apart, which shows as one pixel of sideways jitter (seen
+  in the change maps of the hero's walk south, frames 1 to 2). Not measured further.
 - From where a figure is seen is told from its head, on nine strips of two characters (front and
   back 52 to 92% alike left and right, sides 41 to 46%); between 48 and 60% the strip says it
   could not tell. `--view` tells it on the command line, in Lua and in the MCP tool; the dialog

@@ -656,6 +656,10 @@ TEST_CASE("Lua cuts pictures off a flat background and aligns them into a strip"
 
         local fixed = ace.frames_to_strip({a, b}, {height = 48, cell = '80x84', margin = 4, anchor = 'centre', mirror = true, loop = false})
         assert(fixed.cell_w == 80 and fixed.cell_h == 84 and fixed.ground_row == 79 and fixed.anchor_column == 40 and not fixed.loops)
+        -- Half a cycle: the other half is its mirror image.
+        local whole = ace.frames_to_strip({a, b}, {height = 48, mirror_half = true})
+        assert(#whole.frames == 4 and #whole.durations == 4 and #whole.sources == 4)
+        assert(whole.sources[3].mirror_of == 1 and whole.sources[1].mirror_of == nil)
         local each = ace.frames_to_strip({a, b}, {height = 48, fit_each = true, colors = 3, scale_from = nil})
         assert(#each.frames == 2)
         assert(ace.frames_to_strip({a, b}, {height = 48, scale_from = 2}).sources[1].scale == 0.25)
